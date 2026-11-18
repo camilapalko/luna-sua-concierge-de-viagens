@@ -9,10 +9,11 @@ import {
 } from "@/lib/itinerary";
 import { resolvePlacePhotos, resolvePlaceLocations } from "@/lib/places.server";
 import type { Database } from "@/integrations/supabase/types";
+import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 
 type Body = { tripId?: string; message?: string };
 
-const MODEL = "gemini-3.6-flash";
+const MAX_MESSAGE_CHARS = 4000;
 
 function json(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {
@@ -51,8 +52,14 @@ export const Route = createFileRoute("/api/chat")({
         const { data: claims } = await supabase.auth.getClaims(token);
         if (!claims?.claims?.sub) return json({ error: "Sessão inválida." }, 401);
 
-        const body = (await request.json()) as Body;
+        const body = (await request.json().catch(() => ({}))) as Body;
         if (!body.tripId) return json({ error: "Viagem não informada." }, 400);
+        if (typeof body.message === "string" && body.message.length > MAX_MESSAGE_CHARS) {
+          return json(
+            { error: `Mensagem muito longa (máximo ${MAX_MESSAGE_CHARS} caracteres).` },
+            400,
+          );
+        }
 
         const { data: trip, error: tripError } = await supabase
           .from("trips")
@@ -62,10 +69,25 @@ export const Route = createFileRoute("/api/chat")({
         if (tripError || !trip) return json({ error: "Viagem não encontrada." }, 404);
 
         if (body.message?.trim()) {
-          const { error } = await supabase
+          const text = body.message.trim();
+          // "Tentar novamente" reenvia o mesmo texto, que já foi salvo na tentativa
+          // que falhou. Se a última mensagem da viagem é exatamente essa fala do
+          // usuário, não grava de novo (evita duplicar o histórico e o prompt).
+          const { data: last } = await supabase
             .from("messages")
-            .insert({ trip_id: trip.id, role: "user", content: body.message.trim() });
-          if (error) return json({ error: error.message }, 500);
+            .select("role, content")
+            .eq("trip_id", trip.id)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          const isRetry = last?.role === "user" && last.content === text;
+          if (!isRetry) {
+            const { error } = await supabase
+              .from("messages")
+              .insert({ trip_id: trip.id, role: "user", content: text });
+            if (error) return json({ error: error.message }, 500);
+          }
         }
 
         const { data: history, error: historyError } = await supabase
@@ -105,14 +127,14 @@ export const Route = createFileRoute("/api/chat")({
         type AiMessage = { role: string; content: string };
 
         async function callGemini(conversation: AiMessage[]) {
-          return fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+          return fetch(GEMINI_CHAT_URL, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${aiKey}`,
             },
             body: JSON.stringify({
-              model: MODEL,
+              model: GEMINI_MODEL,
               messages: conversation,
               stream: false,
               max_tokens: 65536,

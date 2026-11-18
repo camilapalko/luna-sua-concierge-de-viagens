@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type SharedTrip = {
@@ -11,9 +12,11 @@ export type SharedTrip = {
 // Gera (ou reaproveita) um token de compartilhamento e liga o link público
 // para o roteiro final dessa viagem. Só o dono da viagem consegue chamar
 // isso, porque passa pelo middleware de auth + RLS (auth.uid() = user_id).
+const tripIdSchema = z.object({ tripId: z.string().uuid() });
+
 export const enableSharing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { tripId: string }) => input)
+  .inputValidator((input: unknown) => tripIdSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { data: trip, error } = await context.supabase
       .from("trips")
@@ -38,7 +41,7 @@ export const enableSharing = createServerFn({ method: "POST" })
 
 export const disableSharing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { tripId: string }) => input)
+  .inputValidator((input: unknown) => tripIdSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("trips")
@@ -53,7 +56,7 @@ export const disableSharing = createServerFn({ method: "POST" })
 // client com service role porque um visitante anônimo não tem uma sessão que
 // passe pela RLS de "auth.uid() = user_id".
 export const getSharedTrip = createServerFn({ method: "POST" })
-  .inputValidator((input: { token: string }) => input)
+  .inputValidator((input: unknown) => z.object({ token: z.string().min(1).max(100) }).parse(input))
   .handler(async ({ data }): Promise<SharedTrip> => {
     if (!data.token) throw new Error("Link inválido.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

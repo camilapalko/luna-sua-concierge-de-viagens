@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const MODEL = "gemini-3.6-flash";
 
 export type Attraction = {
   name: string;
@@ -24,7 +25,15 @@ async function fetchWithRetry(url: string, init: RequestInit): Promise<Response>
 // foto real de cada uma. Nunca lança: em falha devolve lista vazia.
 export const discoverAttractions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { destination: string; interests?: string[]; days?: string }) => input)
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        destination: z.string().min(1).max(120),
+        interests: z.array(z.string().max(60)).max(8).optional(),
+        days: z.string().max(40).optional(),
+      })
+      .parse(input),
+  )
   .handler(async ({ data }): Promise<{ attractions: Attraction[] }> => {
     const aiKey = process.env["GEMINI_API_KEY"];
     const destination = data.destination.trim().slice(0, 120);
@@ -34,12 +43,12 @@ export const discoverAttractions = createServerFn({ method: "POST" })
     const prompt = `Liste 14 atrações/experiências reais e conhecidas para visitar em "${destination}", variadas (pontos turísticos, natureza, cultura, gastronomia, vida local), priorizando os interesses: ${interests}. Duração da viagem: ${days}. Devolva SOMENTE um JSON válido (sem markdown): um array de objetos {"name": nome oficial do lugar seguido de vírgula e a cidade, "category": uma palavra ou duas (ex.: "Cultura", "Natureza", "Gastronomia"), "blurb": frase curta em português do Brasil (máx. 110 caracteres) dizendo por que vale a pena}.`;
     try {
       const res = await fetchWithRetry(
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        GEMINI_CHAT_URL,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
           body: JSON.stringify({
-            model: MODEL,
+            model: GEMINI_MODEL,
             messages: [{ role: "user", content: prompt }],
             stream: false,
             max_tokens: 4096,

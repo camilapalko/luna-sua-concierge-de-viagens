@@ -1,5 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const tripIdSchema = z.object({ tripId: z.string().uuid() });
+const answersSchema = z.record(
+  z.string().max(80),
+  z.union([z.string().max(500), z.array(z.string().max(200)).max(30)]),
+);
+// Teto generoso para um roteiro completo; impede gravar megabytes arbitrarios.
+const MAX_ITINERARY_CHARS = 200_000;
 
 export type TripRow = {
   id: string;
@@ -34,7 +43,7 @@ export const listTrips = createServerFn({ method: "GET" })
 
 export const getTrip = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { tripId: string }) => input)
+  .inputValidator((input: unknown) => tripIdSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { data: trip, error } = await context.supabase
       .from("trips")
@@ -61,13 +70,15 @@ export const getTrip = createServerFn({ method: "POST" })
 
 export const createTrip = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: {
-      destination: string;
-      origin?: string | null;
-      profile: Record<string, string | string[]>;
-      firstMessage: string;
-    }) => input,
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        destination: z.string().max(160),
+        origin: z.string().max(160).nullable().optional(),
+        profile: answersSchema,
+        firstMessage: z.string().min(1).max(8000),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { data: trip, error } = await context.supabase
@@ -95,9 +106,14 @@ export const createTrip = createServerFn({ method: "POST" })
 
 export const updateTripStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: { tripId: string; status: "planejando" | "finalizada"; itineraryContent?: string }) =>
-      input,
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        tripId: z.string().uuid(),
+        status: z.enum(["planejando", "finalizada"]),
+        itineraryContent: z.string().max(MAX_ITINERARY_CHARS).optional(),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     // Sempre que a viagem vira "finalizada" (ou é reconfirmada assim depois
@@ -124,7 +140,11 @@ export const updateTripStatus = createServerFn({ method: "POST" })
 // alimenta a página pública de compartilhamento.
 export const saveItineraryEdit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { tripId: string; content: string }) => input)
+  .inputValidator((input: unknown) =>
+    z
+      .object({ tripId: z.string().uuid(), content: z.string().min(1).max(MAX_ITINERARY_CHARS) })
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { error: msgError } = await context.supabase.from("messages").insert({
       trip_id: data.tripId,
@@ -144,7 +164,7 @@ export const saveItineraryEdit = createServerFn({ method: "POST" })
 
 export const deleteTrip = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { tripId: string }) => input)
+  .inputValidator((input: unknown) => tripIdSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("trips").delete().eq("id", data.tripId);
     if (error) throw new Error(error.message);
@@ -152,7 +172,10 @@ export const deleteTrip = createServerFn({ method: "POST" })
   });
 
 export const getPlaceCoordinates = createServerFn({ method: "POST" })
-  .inputValidator((input: { names: string[] }) => input)
+  // Funcao publica que usa a service role: limita o tamanho da consulta.
+  .inputValidator((input: unknown) =>
+    z.object({ names: z.array(z.string().max(160)).max(40) }).parse(input),
+  )
   .handler(async ({ data }): Promise<Array<{ name: string; lat: number; lng: number }>> => {
     if (!data.names.length) return [];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

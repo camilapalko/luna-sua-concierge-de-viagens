@@ -29,7 +29,14 @@ export const getMyProfile = createServerFn({ method: "GET" })
 
 export const saveMyProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: TravelerProfile) => input)
+  .inputValidator((input: TravelerProfile) => {
+    // Sem schema fechado (as perguntas do intake mudam), mas com teto de tamanho.
+    if (JSON.stringify(input ?? {}).length > 20_000) throw new Error("Perfil grande demais.");
+    if (!input || typeof input.defaults !== "object" || !Array.isArray(input.milesPrograms)) {
+      throw new Error("Perfil inválido.");
+    }
+    return input;
+  })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("traveler_profiles").upsert({
       user_id: context.userId,

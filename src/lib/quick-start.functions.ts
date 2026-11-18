@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 import { INTAKE_QUESTIONS, type Answers } from "@/lib/intake";
 
-const MODEL = "gemini-3.6-flash";
 
 // Campos que o modo "conte com suas palavras" tenta preencher de uma vez só,
 // a partir de uma frase livre (ex.: "lua de mel de 5 dias em Paris, orcamento
@@ -71,7 +72,9 @@ async function fetchWithRetry(url: string, init: RequestInit): Promise<Response>
 // conseguiu identificar com confianca -- nunca lanca erro pro chamador (uma
 // falha aqui e so "nao preencheu nada", nunca deve travar o intake normal).
 export const parseQuickStart = createServerFn({ method: "POST" })
-  .inputValidator((input: { text: string }) => input)
+  // Funcao publica (o intake roda antes do login): o limite de tamanho evita
+  // que alguem use o texto livre para gastar a chave do Gemini.
+  .inputValidator((input: unknown) => z.object({ text: z.string().max(600) }).parse(input))
   .handler(async ({ data }): Promise<QuickStartAnswers> => {
     const aiKey = process.env["GEMINI_API_KEY"];
     const text = data.text.trim();
@@ -97,12 +100,12 @@ Descricao: "${text}"`;
 
     try {
       const res = await fetchWithRetry(
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        GEMINI_CHAT_URL,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
           body: JSON.stringify({
-            model: MODEL,
+            model: GEMINI_MODEL,
             messages: [{ role: "user", content: prompt }],
             stream: false,
             max_tokens: 2048,
