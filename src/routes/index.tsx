@@ -3,6 +3,8 @@ import { Sparkles, MessagesSquare, Compass, CheckCircle2, ArrowRight, Star } fro
 import { SiteHeader } from "@/components/SiteHeader";
 import { LunaHeroCarousel } from "@/components/LunaHeroCarousel";
 import { PlanningPreviewSection } from "@/components/PlanningPreviewSection";
+import { SiteFooter } from "@/components/SiteFooter";
+import { useSession } from "@/hooks/useSession";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
@@ -14,13 +16,13 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Luna — viagens inteligentes, memórias inesquecíveis" },
+      { title: "Luna · viagens inteligentes, memórias inesquecíveis" },
       {
         name: "description",
         content:
           "A Luna é sua concierge digital de viagens: conta seus desejos, recebe um roteiro personalizado com voos, hospedagem, passeios e restaurantes.",
       },
-      { property: "og:title", content: "Luna — viagens inteligentes, memórias inesquecíveis" },
+      { property: "og:title", content: "Luna · viagens inteligentes, memórias inesquecíveis" },
       {
         property: "og:description",
         content:
@@ -52,7 +54,7 @@ const STEPS = [
 const FAQ = [
   {
     q: "Como funciona a Luna?",
-    a: "Você conversa com a Luna em um bate-papo. Ela faz algumas perguntas sobre a sua viagem e, a partir do seu perfil, monta o planejamento em etapas — sempre esperando sua validação antes de avançar.",
+    a: "Você conversa com a Luna em um bate-papo. Ela faz algumas perguntas sobre a sua viagem e, a partir do seu perfil, monta o planejamento em etapas, sempre esperando sua validação antes de avançar.",
   },
   {
     q: "Quanto custa?",
@@ -77,6 +79,7 @@ const FAQ = [
 ];
 
 function Home() {
+  const { session } = useSession();
   return (
     <div className="min-h-screen bg-luna">
       <SiteHeader />
@@ -84,17 +87,17 @@ function Home() {
       <main>
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-2 md:py-24">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-secondary/70 px-3 py-1 text-xs font-semibold text-primary">
+            <span className="inline-flex items-center gap-2 rounded-full bg-secondary/70 px-3 py-1 text-xs font-medium text-primary">
               <Sparkles className="size-3.5" /> Sua concierge de viagens
             </span>
             <h1 className="mt-5 font-display text-5xl leading-tight md:text-6xl">
               Viagens inteligentes,
               <br />
-              <span className="font-semibold">memórias inesquecíveis.</span>
+              <span className="font-medium">memórias inesquecíveis.</span>
             </h1>
             <p className="mt-5 max-w-lg text-base text-muted-foreground">
               A Luna é a amiga experiente que ama planejar viagens. Ela entende o seu estilo,
-              pesquisa por você e organiza tudo em um roteiro lindo — do voo ao restaurante
+              pesquisa por você e organiza tudo em um roteiro lindo, do voo ao restaurante
               perfeito.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -103,9 +106,11 @@ function Home() {
                   Começar meu planejamento <ArrowRight className="ml-1 size-4" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="rounded-2xl">
-                <Link to="/minhas-viagens">Minhas viagens</Link>
-              </Button>
+              {session ? (
+                <Button asChild size="lg" variant="outline" className="rounded-2xl">
+                  <Link to="/minhas-viagens">Minhas viagens</Link>
+                </Button>
+              ) : null}
             </div>
 
             <div className="mt-6 inline-flex items-center gap-2 rounded-2xl border border-border/60 bg-card/60 px-4 py-2.5 text-xs font-medium text-muted-foreground">
@@ -123,7 +128,7 @@ function Home() {
                 ))}
               </div>
               <div className="text-xs text-muted-foreground">
-                <p className="font-semibold text-foreground">Feito para viajantes exigentes</p>
+                <p className="font-medium text-foreground">Feito para viajantes exigentes</p>
                 <div className="mt-0.5 flex items-center gap-1 text-amber-500">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <Star key={i} className="size-3.5 fill-current" />
@@ -137,17 +142,17 @@ function Home() {
         </section>
 
         <section className="mx-auto max-w-6xl px-4 py-16">
-          <h2 className="text-center font-display text-4xl font-semibold">Como funciona</h2>
+          <h2 className="text-center font-display text-4xl font-medium">Como funciona</h2>
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {STEPS.map((step, index) => (
               <article key={step.title} className="card-luna p-7">
                 <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-secondary text-primary">
                   <step.icon className="size-5" />
                 </span>
-                <p className="mt-5 text-xs font-semibold uppercase tracking-widest text-primary">
+                <p className="mt-5 text-xs font-medium uppercase tracking-widest text-primary">
                   Passo {index + 1}
                 </p>
-                <h3 className="mt-1 font-display text-2xl font-semibold">{step.title}</h3>
+                <h3 className="mt-1 font-display text-2xl font-medium">{step.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{step.text}</p>
               </article>
             ))}
@@ -157,7 +162,7 @@ function Home() {
         <PlanningPreviewSection />
 
         <section className="mx-auto max-w-3xl px-4 py-16">
-          <h2 className="text-center font-display text-4xl font-semibold">Perguntas frequentes</h2>
+          <h2 className="text-center font-display text-4xl font-medium">Perguntas frequentes</h2>
           <Accordion type="single" collapsible className="mt-8 card-luna px-6">
             {FAQ.map((item) => (
               <AccordionItem key={item.q} value={item.q}>
@@ -174,9 +179,9 @@ function Home() {
 
         <section className="mx-auto max-w-4xl px-4 pb-24">
           <div className="rounded-3xl bg-gradient-to-br from-primary/15 via-secondary/50 to-accent/40 p-10 text-center">
-            <h2 className="font-display text-3xl font-semibold">Pronta para a próxima viagem?</h2>
+            <h2 className="font-display text-3xl font-medium">Pronta para a próxima viagem?</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              Leva menos de dois minutos para contar seus desejos — e você nem precisa criar conta
+              Leva menos de dois minutos para contar seus desejos, e você nem precisa criar conta
               para começar.
             </p>
             <Button asChild size="lg" className="mt-6 rounded-2xl">
@@ -186,9 +191,7 @@ function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-border/60 py-8 text-center text-xs text-muted-foreground">
-        Luna ✨ · concierge digital de viagens
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

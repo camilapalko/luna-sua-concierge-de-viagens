@@ -71,7 +71,7 @@ export function TripMap({
       <div className="flex flex-wrap items-center justify-between gap-3 p-6 pb-4">
         <div className="flex items-center gap-2">
           <Map className="size-4 text-primary" />
-          <h3 className="font-display text-xl font-semibold">Mapa da viagem</h3>
+          <h3 className="font-display text-xl font-medium">Mapa da viagem</h3>
         </div>
         {days.length > 0 && (
           <div className="no-scrollbar flex max-w-full gap-1.5 overflow-x-auto">

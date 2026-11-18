@@ -48,7 +48,7 @@ const ITINERARY_CARD = [
     icon: Camera,
     time: "Dia 1 - 16:00",
     title: "Passeio pelo Pão de Açúcar",
-    subtitle: "Duração: 2–3 horas",
+    subtitle: "Duração: 2 a 3 horas",
   },
 ];
 
@@ -94,7 +94,7 @@ const COLUMNS = [
 export function PlanningPreviewSection() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-16">
-      <h2 className="text-center font-display text-4xl font-semibold">
+      <h2 className="text-center font-display text-4xl font-medium">
         Veja o que você vai receber no seu planejamento
       </h2>
 
@@ -115,10 +115,10 @@ export function PlanningPreviewSection() {
               <div key={item.title} className="flex items-center gap-3 rounded-xl bg-muted/60 p-3">
                 <item.icon className="size-4 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{item.title}</p>
+                  <p className="truncate text-sm font-medium">{item.title}</p>
                   <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
                 </div>
-                <span className="shrink-0 text-sm font-semibold text-primary">{item.value}</span>
+                <span className="shrink-0 text-sm font-medium text-primary">{item.value}</span>
               </div>
             ))}
           </div>
@@ -135,10 +135,10 @@ export function PlanningPreviewSection() {
               <div key={item.title} className="flex items-start gap-3 rounded-xl bg-muted/60 p-3">
                 <item.icon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-primary">
                     {item.time}
                   </p>
-                  <p className="truncate text-sm font-semibold">{item.title}</p>
+                  <p className="truncate text-sm font-medium">{item.title}</p>
                   <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
                 </div>
               </div>
@@ -157,7 +157,7 @@ export function PlanningPreviewSection() {
               <div key={item.title} className="flex items-start gap-3 rounded-xl bg-muted/60 p-3">
                 <item.icon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{item.title}</p>
+                  <p className="truncate text-sm font-medium">{item.title}</p>
                   <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground/80">{item.meta}</p>
                 </div>
@@ -185,7 +185,7 @@ function ColumnHeading({
         <Icon className="size-5" />
       </span>
       <div>
-        <h3 className="font-display text-lg font-semibold">{title}</h3>
+        <h3 className="font-display text-lg font-medium">{title}</h3>
         <p className="text-xs text-muted-foreground">{text}</p>
       </div>
     </div>

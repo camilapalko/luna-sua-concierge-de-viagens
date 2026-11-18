@@ -194,7 +194,7 @@ function ChatPage() {
       const partial = await parseQuickStartText({ data: { text } });
       if (Object.keys(partial).length === 0) {
         toast.error(
-          "Não consegui identificar nada certeiro nessa descrição — tente uma ideia pronta ou responda as perguntas normalmente.",
+          "Não consegui identificar nada certeiro nessa descrição. Tente uma ideia pronta ou responda as perguntas normalmente.",
         );
         return;
       }

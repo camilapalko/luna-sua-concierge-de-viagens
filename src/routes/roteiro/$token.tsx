@@ -11,7 +11,7 @@ import { getSharedTrip } from "@/lib/sharing.functions";
 export const Route = createFileRoute("/roteiro/$token")({
   head: () => ({
     meta: [
-      { title: "Roteiro de viagem — Luna" },
+      { title: "Roteiro de viagem · Luna" },
       {
         name: "description",
         content: "Confira o roteiro de viagem completo, organizado pela Luna.",
@@ -44,7 +44,7 @@ function SharedItineraryPage() {
         {error && !isLoading && (
           <div className="card-luna mx-auto mt-16 max-w-md p-10 text-center">
             <MapPinOff className="mx-auto size-8 text-muted-foreground" />
-            <p className="mt-4 font-display text-xl font-semibold">Roteiro não encontrado</p>
+            <p className="mt-4 font-display text-xl font-medium">Roteiro não encontrado</p>
             <p className="mt-2 text-sm text-muted-foreground">
               Esse link pode ter expirado ou o compartilhamento foi desativado.
             </p>
@@ -57,10 +57,10 @@ function SharedItineraryPage() {
         {data && (
           <div className="space-y-4">
             <div className="mb-2">
-              <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+              <p className="text-xs font-medium uppercase tracking-widest text-primary">
                 Roteiro compartilhado
               </p>
-              <h1 className="font-display text-3xl font-semibold">
+              <h1 className="font-display text-3xl font-medium">
                 {data.title || data.destination}
               </h1>
             </div>

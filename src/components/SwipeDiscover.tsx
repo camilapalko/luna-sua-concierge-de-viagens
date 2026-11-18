@@ -57,7 +57,7 @@ export function SwipeDiscover({
   return (
     <div className="mx-auto w-full max-w-sm rounded-3xl border border-border bg-card p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm font-semibold">Descubra atrações em {destination}</p>
+        <p className="text-sm font-medium">Descubra atrações em {destination}</p>
         <button type="button" className="text-xs text-muted-foreground underline" onClick={onCancel}>
           Pular
         </button>
@@ -113,16 +113,16 @@ export function SwipeDiscover({
                   {current.category}
                 </span>
               )}
-              <p className="font-semibold leading-tight">{current.name.split(",")[0]}</p>
+              <p className="font-medium leading-tight">{current.name.split(",")[0]}</p>
               <p className="mt-1 text-xs text-white/85">{current.blurb}</p>
             </div>
             {dx > 40 && (
-              <span className="absolute left-3 top-3 rounded-lg border-2 border-green-400 px-2 py-1 text-sm font-bold text-green-400">
+              <span className="absolute left-3 top-3 rounded-lg border-2 border-green-400 px-2 py-1 text-sm font-medium text-green-400">
                 QUERO
               </span>
             )}
             {dx < -40 && (
-              <span className="absolute right-3 top-3 rounded-lg border-2 border-red-400 px-2 py-1 text-sm font-bold text-red-400">
+              <span className="absolute right-3 top-3 rounded-lg border-2 border-red-400 px-2 py-1 text-sm font-medium text-red-400">
                 PULAR
               </span>
             )}

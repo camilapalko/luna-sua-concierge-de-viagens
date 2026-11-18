@@ -1,0 +1,13 @@
+{
+  "name": "Luna: Sua Concierge de Viagens",
+  "short_name": "Luna",
+  "description": "Viagens inteligentes, memórias inesquecíveis.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F9F5EF",
+  "theme_color": "#4A819A",
+  "icons": [
+    { "src": "/favicon.ico", "sizes": "any", "type": "image/x-icon" }
+  ]
+}

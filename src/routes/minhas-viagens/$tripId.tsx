@@ -18,12 +18,12 @@ import { useSession } from "@/hooks/useSession";
 export const Route = createFileRoute("/minhas-viagens/$tripId")({
   head: () => ({
     meta: [
-      { title: "Sua viagem — Luna" },
+      { title: "Sua viagem · Luna" },
       {
         name: "description",
         content: "Continue a conversa com a Luna e veja o roteiro completo da sua viagem.",
       },
-      { property: "og:title", content: "Sua viagem — Luna" },
+      { property: "og:title", content: "Sua viagem · Luna" },
       {
         property: "og:description",
         content: "Chat com a Luna e roteiro completo da sua viagem em um só lugar.",
@@ -122,7 +122,7 @@ function TripPage() {
                 <ArrowLeft className="mr-1 size-4" /> Minhas viagens
               </Link>
             </Button>
-            <h1 className="font-display text-3xl font-semibold">{data.trip.destination}</h1>
+            <h1 className="font-display text-3xl font-medium">{data.trip.destination}</h1>
           </div>
           <div className="flex items-center gap-2">
             <TripProfileDialog profile={data.trip.profile} />

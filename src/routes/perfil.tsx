@@ -14,7 +14,7 @@ import { useSession } from "@/hooks/useSession";
 export const Route = createFileRoute("/perfil")({
   head: () => ({
     meta: [
-      { title: "Meu perfil — Luna" },
+      { title: "Meu perfil · Luna" },
       {
         name: "description",
         content: "Salve suas preferências de viagem para não responder tudo de novo toda vez.",
@@ -169,7 +169,7 @@ function PerfilPage() {
     <div className="min-h-screen bg-luna">
       <SiteHeader />
       <main className="mx-auto max-w-2xl px-4 py-10">
-        <h1 className="font-display text-3xl font-semibold">Meu perfil</h1>
+        <h1 className="font-display text-3xl font-medium">Meu perfil</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Salve suas preferências uma vez e a Luna já começa suas próximas viagens com elas
           preenchidas. Você sempre pode mudar algo só numa viagem específica na hora do intake.
@@ -177,7 +177,7 @@ function PerfilPage() {
 
         <div className="mt-8 space-y-8">
           <section className="card-luna p-6">
-            <h2 className="font-display text-lg font-semibold">Companhia aérea</h2>
+            <h2 className="font-display text-lg font-medium">Companhia aérea</h2>
             <div className="mt-3 space-y-3">
               <ChipGroup
                 options={AIRLINE_PREF_OPTIONS}
@@ -197,9 +197,9 @@ function PerfilPage() {
           </section>
 
           <section className="card-luna p-6">
-            <h2 className="font-display text-lg font-semibold">Programas de milhas</h2>
+            <h2 className="font-display text-lg font-medium">Programas de milhas</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              A Luna considera isso como preferência nas sugestões de voo — ainda não é uma busca
+              A Luna considera isso como preferência nas sugestões de voo: ainda não é uma busca
               real de disponibilidade de assento por milhas.
             </p>
             <div className="mt-4 space-y-3">
@@ -241,7 +241,7 @@ function PerfilPage() {
           </section>
 
           <section className="card-luna p-6">
-            <h2 className="font-display text-lg font-semibold">Restrições alimentares</h2>
+            <h2 className="font-display text-lg font-medium">Restrições alimentares</h2>
             <div className="mt-3">
               <ChipGroup
                 options={DIETARY_OPTIONS}
@@ -252,7 +252,7 @@ function PerfilPage() {
           </section>
 
           <section className="card-luna p-6">
-            <h2 className="font-display text-lg font-semibold">Hospedagem preferida</h2>
+            <h2 className="font-display text-lg font-medium">Hospedagem preferida</h2>
             <div className="mt-3">
               <ChipGroup
                 options={ACCOMMODATION_OPTIONS}

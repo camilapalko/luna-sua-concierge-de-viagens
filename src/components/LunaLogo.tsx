@@ -20,7 +20,7 @@ export function LunaWordmark({ size = 36 }: { size?: number }) {
   return (
     <span className="flex items-center gap-2">
       <LunaLogo size={size} />
-      <span className="font-display text-2xl font-semibold tracking-tight text-foreground">
+      <span className="font-display text-2xl font-medium tracking-tight text-foreground">
         Luna
       </span>
     </span>

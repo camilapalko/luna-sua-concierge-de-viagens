@@ -6,7 +6,7 @@ export function Markdown({ content, className }: { content: string; className?: 
   return (
     <div
       className={cn(
-        "space-y-3 text-sm leading-relaxed [&_a]:text-primary [&_a]:underline [&_h1]:font-display [&_h1]:text-2xl [&_h2]:font-display [&_h2]:text-xl [&_h3]:font-display [&_h3]:text-lg [&_img]:rounded-xl [&_li]:ml-4 [&_li]:list-disc [&_strong]:font-semibold",
+        "space-y-3 text-sm leading-relaxed [&_a]:text-primary [&_a]:underline [&_h1]:font-display [&_h1]:text-2xl [&_h2]:font-display [&_h2]:text-xl [&_h3]:font-display [&_h3]:text-lg [&_img]:rounded-xl [&_li]:ml-4 [&_li]:list-disc [&_strong]:font-medium",
         className,
       )}
     >

@@ -24,12 +24,12 @@ import { useSession } from "@/hooks/useSession";
 export const Route = createFileRoute("/minhas-viagens/")({
   head: () => ({
     meta: [
-      { title: "Minhas viagens — Luna" },
+      { title: "Minhas viagens · Luna" },
       {
         name: "description",
         content: "Acompanhe suas viagens planejadas com a Luna e continue de onde parou.",
       },
-      { property: "og:title", content: "Minhas viagens — Luna" },
+      { property: "og:title", content: "Minhas viagens · Luna" },
       {
         property: "og:description",
         content: "Suas viagens planejadas com a Luna, sempre salvas e prontas para continuar.",
@@ -97,7 +97,7 @@ function TripsPage() {
       <main className="mx-auto max-w-5xl px-4 py-12">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-4xl font-semibold">Minhas viagens</h1>
+            <h1 className="font-display text-4xl font-medium">Minhas viagens</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Continue o planejamento de onde parou.
             </p>
@@ -156,7 +156,7 @@ function TripsPage() {
                 <Badge variant={trip.status === "finalizada" ? "default" : "secondary"}>
                   {trip.status === "finalizada" ? "Finalizada" : "Planejando"}
                 </Badge>
-                <h2 className="mt-4 flex items-center gap-2 font-display text-2xl font-semibold">
+                <h2 className="mt-4 flex items-center gap-2 font-display text-2xl font-medium">
                   <MapPin className="size-4 text-primary" /> {trip.destination}
                 </h2>
                 {tripDatesLabel(trip) && (

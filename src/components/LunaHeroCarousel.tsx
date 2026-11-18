@@ -22,7 +22,7 @@ const SLIDES = [
   {
     src: lunaMochileira,
     alt: "Luna mochileira explorando a natureza com um mapa",
-    text: "De trilha em trilha, eu organizo cada etapa da sua aventura — sem perder nenhum detalhe.",
+    text: "De trilha em trilha, eu organizo cada etapa da sua aventura, sem perder nenhum detalhe.",
   },
   {
     src: lunaLuxo,
@@ -79,14 +79,14 @@ export function LunaHeroCarousel() {
       ))}
 
       {/* Badge flutuante */}
-      <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-primary shadow-md backdrop-blur">
+      <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium text-primary shadow-md backdrop-blur">
         <Plane className="size-3.5" />
         Viagem Personalizada
       </div>
 
       {/* Overlay com fala da Luna */}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-6 pb-5 pt-16">
-        <p className="font-display text-xl font-semibold text-white">Olá! Sou a Luna.</p>
+        <p className="font-display text-xl font-medium text-white">Olá! Sou a Luna.</p>
         <p
           key={current.text}
           className="mt-1.5 max-w-sm text-sm text-white/85 transition-opacity duration-700"

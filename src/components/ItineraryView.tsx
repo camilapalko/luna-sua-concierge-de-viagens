@@ -237,7 +237,7 @@ function DayByDaySection({
   return (
     <section className="card-luna p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-display text-xl font-semibold">Roteiro dia a dia</h3>
+        <h3 className="font-display text-xl font-medium">Roteiro dia a dia</h3>
         {onEditDays && (
           <Button
             variant={editMode ? "default" : "secondary"}
@@ -251,7 +251,7 @@ function DayByDaySection({
       </div>
       {editMode && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Reordene ou remova atividades — a mudança já é salva na hora, sem precisar pedir pra
+          Reordene ou remova atividades: a mudança já é salva na hora, sem precisar pedir pra
           Luna.
         </p>
       )}
@@ -261,7 +261,7 @@ function DayByDaySection({
             <span className="absolute -left-[31px] top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
               <Sparkles className="size-3" />
             </span>
-            <h4 className="font-display text-lg font-semibold">{day.title}</h4>
+            <h4 className="font-display text-lg font-medium">{day.title}</h4>
             <ul className="mt-3 space-y-2">
               {day.activities.map((activity, index) => {
                 const Icon = ICONS[activity.kind];
@@ -360,8 +360,8 @@ export function ItineraryView({
       <header className="rounded-2xl bg-gradient-to-br from-primary/10 via-secondary/40 to-accent/30 p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary">Luna</p>
-            <h2 className="mt-1 font-display text-3xl font-semibold">Seu roteiro completo</h2>
+            <p className="text-xs font-medium uppercase tracking-widest text-primary">Luna</p>
+            <h2 className="mt-1 font-display text-3xl font-medium">Seu roteiro completo</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Tudo organizado: documentos, dia a dia, restaurantes, reservas e checklist.
             </p>
@@ -395,7 +395,7 @@ export function ItineraryView({
 
       {itinerary.hospedagem && (
         <section className="card-luna p-6">
-          <h3 className="flex items-center gap-2 font-display text-xl font-semibold">
+          <h3 className="flex items-center gap-2 font-display text-xl font-medium">
             <BedDouble className="size-4 text-primary" /> Hospedagem sugerida
           </h3>
           <div className="mt-4">
@@ -408,7 +408,7 @@ export function ItineraryView({
 
       {itinerary.restaurantes && (
         <section className="card-luna p-6">
-          <h3 className="flex items-center gap-2 font-display text-xl font-semibold">
+          <h3 className="flex items-center gap-2 font-display text-xl font-medium">
             <UtensilsCrossed className="size-4 text-primary" /> Restaurantes
           </h3>
           <div className="mt-4">
@@ -419,7 +419,7 @@ export function ItineraryView({
 
       {itinerary.recomendacoes && (
         <section className="card-luna p-6">
-          <h3 className="flex items-center gap-2 font-display text-xl font-semibold">
+          <h3 className="flex items-center gap-2 font-display text-xl font-medium">
             <Luggage className="size-4 text-primary" /> Recomendações
           </h3>
           <div className="mt-4">
@@ -478,7 +478,7 @@ export function ItineraryView({
 
       {itinerary.dicas && (
         <section className="rounded-2xl border border-accent/60 bg-accent/25 p-6">
-          <h3 className="flex items-center gap-2 font-display text-xl font-semibold">
+          <h3 className="flex items-center gap-2 font-display text-xl font-medium">
             <Lightbulb className="size-4 text-accent-foreground" /> Dicas finais da Luna
           </h3>
           <div className="mt-3">

@@ -25,6 +25,14 @@ type ChatMessage = Pick<MessageRow, "role" | "content"> & {
 // está numa rodada de continuação automática (resposta grande, cortada pelo
 // limite de tokens do modelo) ou a API está mais lenta que o normal.
 const SLOW_RESPONSE_HINT_MS = 8000;
+// Mensagens que se alternam enquanto a Luna monta uma resposta demorada.
+const WAIT_MESSAGES = [
+  "Roteiros grandes podem levar um pouco mais. Já estou nisso.",
+  "Organizando os dias da sua viagem…",
+  "Conferindo hospedagem, passeios e restaurantes…",
+  "Montando checklist e links de reserva…",
+  "Quase lá, só dando os últimos retoques…",
+];
 
 export function TripChat({
   trip,
@@ -39,6 +47,7 @@ export function TripChat({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [showSlowHint, setShowSlowHint] = useState(false);
+  const [waitStep, setWaitStep] = useState(0);
   const [swipeOpen, setSwipeOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -57,10 +66,15 @@ export function TripChat({
   useEffect(() => {
     if (!busy) {
       setShowSlowHint(false);
+      setWaitStep(0);
       return;
     }
     const timer = setTimeout(() => setShowSlowHint(true), SLOW_RESPONSE_HINT_MS);
-    return () => clearTimeout(timer);
+    const ticker = setInterval(() => setWaitStep((step) => step + 1), 7000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(ticker);
+    };
   }, [busy]);
 
   // Índice da PRIMEIRA mensagem com o roteiro completo. É essa que merece o
@@ -197,7 +211,7 @@ export function TripChat({
             </div>
             {showSlowHint && (
               <p className="ml-9 text-xs text-muted-foreground/80">
-                Roteiros grandes podem levar um pouco mais — já estou nisso.
+                {WAIT_MESSAGES[waitStep % WAIT_MESSAGES.length]}
               </p>
             )}
           </div>
@@ -299,8 +313,8 @@ export function Bubble({
             <CheckCircle2 className="size-4" />
           </span>
           <div className="max-w-[85%] rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
-            Roteiro atualizado com essa mudança — já está refletido na aba{" "}
-            <span className="font-semibold">Viagem</span>.
+            Roteiro atualizado com essa mudança, já está refletido na aba{" "}
+            <span className="font-medium">Viagem</span>.
           </div>
         </div>
       );
