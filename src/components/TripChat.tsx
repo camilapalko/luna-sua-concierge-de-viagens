@@ -8,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Markdown } from "@/components/Markdown";
 import { ItineraryView } from "@/components/ItineraryView";
 import { LunaLogo } from "@/components/LunaLogo";
+import { LunaAvatar } from "@/components/LunaAvatar";
+import { useLunaSkin, type SkinId } from "@/lib/luna-skins";
 import { SwipeDiscover } from "@/components/SwipeDiscover";
 import { isItineraryMessage, parseItinerary } from "@/lib/itinerary";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,6 +56,12 @@ export function TripChat({
   const started = useRef(false);
   const markFinished = useServerFn(updateTripStatus);
   const queryClient = useQueryClient();
+  const skin = useLunaSkin([
+    trip.destination,
+    trip.profile?.["interests"],
+    trip.profile?.["budget"],
+    trip.profile?.["accommodation_type"],
+  ]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -199,12 +207,13 @@ export function TripChat({
             retryOf={message.retryOf}
             onRetry={retry}
             isFirstItinerary={index === firstItineraryIndex}
+            skin={skin}
           />
         ))}
         {busy && (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LunaLogo size={28} />
+              <LunaAvatar skin={skin} size={36} working />
               <span className="flex gap-1">
                 <Dot /> <Dot delay="150ms" /> <Dot delay="300ms" />
               </span>
@@ -297,6 +306,7 @@ export function Bubble({
   retryOf,
   onRetry,
   isFirstItinerary = true,
+  skin,
 }: {
   role: "user" | "assistant";
   content: string;
@@ -304,6 +314,7 @@ export function Bubble({
   retryOf?: string | undefined;
   onRetry?: (message: string) => void;
   isFirstItinerary?: boolean;
+  skin?: SkinId | undefined;
 }) {
   if (role === "assistant" && isItineraryMessage(content)) {
     if (!isFirstItinerary) {
@@ -348,7 +359,12 @@ export function Bubble({
 
   return (
     <div className={cn("flex gap-3", role === "user" ? "justify-end" : "justify-start")}>
-      {role === "assistant" && <LunaLogo size={32} className="mt-1 shrink-0" />}
+      {role === "assistant" &&
+        (skin ? (
+          <LunaAvatar skin={skin} size={36} className="mt-0.5" />
+        ) : (
+          <LunaLogo size={32} className="mt-1 shrink-0" />
+        ))}
       <div
         className={cn(
           "max-w-[85%] rounded-2xl px-4 py-3 shadow-sm",

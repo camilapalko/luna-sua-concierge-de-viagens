@@ -6,6 +6,8 @@ import { Loader2, Check, Sparkles, X, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LunaLogo } from "@/components/LunaLogo";
+import { LunaAvatar } from "@/components/LunaAvatar";
+import { useLunaSkin, type SkinId } from "@/lib/luna-skins";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -136,6 +138,15 @@ function ChatPage() {
   const question = INTAKE_QUESTIONS[index];
   const total = visibleQuestions(answers).length;
   const answeredCount = Object.keys(answers).length;
+  // A Luna veste a skin do tema da viagem (praia, neve, aventura...) assim que
+  // o destino/interesses aparecem; antes disso, a próxima da rotação.
+  const skin = useLunaSkin([
+    answers["destination"],
+    answers["destination_specifics"],
+    answers["interests"],
+    answers["budget"],
+    answers["accommodation_type"],
+  ]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -330,7 +341,7 @@ function ChatPage() {
           {INTAKE_QUESTIONS.slice(0, index).map((q) =>
             answers[q.id] === undefined ? null : (
               <div key={q.id} className="space-y-3">
-                <LunaBubble text={q.prompt} />
+                <LunaBubble text={q.prompt} skin={skin} />
                 <div className="flex justify-end">
                   <p className="max-w-[80%] rounded-2xl bg-primary px-4 py-3 text-sm text-primary-foreground">
                     {formatAnswer(answers[q.id])}
@@ -365,7 +376,7 @@ function ChatPage() {
                 />
               )}
 
-              <LunaBubble text={question.prompt} />
+              <LunaBubble text={question.prompt} skin={skin} />
 
               {question.type === "single" && (
                 <ChipRow options={question.options ?? []} onPick={(value) => answer(value)} />
@@ -499,10 +510,10 @@ function formatDate(value: string): string {
   return `${day}/${month}/${year}`;
 }
 
-function LunaBubble({ text }: { text: string }) {
+function LunaBubble({ text, skin }: { text: string; skin: SkinId }) {
   return (
     <div className="flex gap-3">
-      <LunaLogo size={32} className="mt-1 shrink-0" />
+      <LunaAvatar skin={skin} size={40} className="mt-0.5" />
       <p className="max-w-[85%] rounded-2xl border border-border bg-card px-4 py-3 text-sm">
         {text}
       </p>

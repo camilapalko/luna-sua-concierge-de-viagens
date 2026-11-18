@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LunaPortrait } from "@/components/LunaAvatar";
+import { useLunaSkin } from "@/lib/luna-skins";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, MapPin, Loader2, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -59,6 +61,7 @@ function TripsPage() {
   const { session, loading } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const skin = useLunaSkin();
   const fetchTrips = useServerFn(listTrips);
   const removeTrip = useServerFn(deleteTrip);
   const [tripToDelete, setTripToDelete] = useState<TripRow | null>(null);
@@ -116,7 +119,8 @@ function TripsPage() {
         )}
 
         {!isLoading && data && data.length === 0 && (
-          <div className="card-luna mt-10 p-10 text-center">
+          <div className="card-luna mt-10 flex flex-col items-center p-10 text-center">
+            <LunaPortrait skin={skin} className="mb-6" />
             <p className="font-display text-2xl">Nenhuma viagem ainda</p>
             <p className="mt-2 text-sm text-muted-foreground">
               Que tal contar para a Luna aonde você quer ir?
