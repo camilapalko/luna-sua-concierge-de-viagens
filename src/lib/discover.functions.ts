@@ -89,7 +89,9 @@ export const discoverAttractions = createServerFn({ method: "POST" })
 // Resolve as fotos em segundo plano (depois que os cards já apareceram).
 export const attractionPhotos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { names: string[] }) => input)
+  .inputValidator((input: unknown) =>
+    z.object({ names: z.array(z.string().max(120)).max(16) }).parse(input),
+  )
   .handler(async ({ data }): Promise<{ photos: string[] }> => {
     const names = (data.names ?? []).slice(0, 16).map((n) => String(n).slice(0, 120));
     try {
