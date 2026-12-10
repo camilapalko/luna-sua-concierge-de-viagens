@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // Quem comecou com "Apenas Passeios" pode, depois de receber o roteiro, pedir
@@ -7,7 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // e voos, e o filtro de "so passeios" deixa de cortar essas secoes.
 export const upgradeTripToComplete = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { tripId: string }) => input)
+  .inputValidator((input: unknown) => z.object({ tripId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: trip, error } = await context.supabase
       .from("trips")

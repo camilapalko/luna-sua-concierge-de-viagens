@@ -2,7 +2,8 @@
 // a Luna evitar atracoes fechadas e avisar de eventos/mudancas. Roda UMA vez
 // por viagem (o resultado fica salvo no perfil, em "__research") e nunca
 // quebra o chat: em qualquer falha ou demora devolve null.
-const MODEL = "gemini-3.6-flash";
+import { GEMINI_MODEL } from "@/lib/ai-config";
+const MODEL = GEMINI_MODEL;
 
 const IGNORED_SPECIFICS = ["Pode montar a rota pra mim", "Já sei quais lugares quero visitar"];
 

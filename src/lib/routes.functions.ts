@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-
-const MODEL = "gemini-3.6-flash";
+import { z } from "zod";
+import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 
 async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
   let res = await fetch(url, init);
@@ -16,7 +16,16 @@ async function fetchWithRetry(url: string, init: RequestInit): Promise<Response>
 // continente). Se o destino ja e uma cidade unica, devolve lista vazia e a
 // tela segue sem perguntar. Nunca lanca: em falha devolve lista vazia.
 export const suggestRoutes = createServerFn({ method: "POST" })
-  .inputValidator((input: { destination: string; duration?: string; interests?: string[] }) => input)
+  // Funcao publica (o intake roda antes do login): valida e limita o tamanho.
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        destination: z.string().max(120),
+        duration: z.string().max(60).optional(),
+        interests: z.array(z.string().max(60)).max(8).optional(),
+      })
+      .parse(input),
+  )
   .handler(async ({ data }): Promise<{ routes: string[] }> => {
     const aiKey = process.env["GEMINI_API_KEY"];
     const destination = data.destination.trim().slice(0, 120);
@@ -28,12 +37,12 @@ Se o destino for UMA unica cidade ou local especifico, responda exatamente {"bro
 Se for um pais, regiao ou continente, responda {"broad":true,"routes":[...]} com 3 opcoes de rota realistas para essa duracao, cada uma com 1 a 3 cidades proximas entre si, escritas assim: "Lisboa + Sintra" ou "Roma + Florenca + Veneza". Varie as opcoes (uma mais enxuta, uma mais completa, uma diferente). Responda SOMENTE o JSON, sem markdown.`;
     try {
       const res = await fetchWithRetry(
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        GEMINI_CHAT_URL,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
           body: JSON.stringify({
-            model: MODEL,
+            model: GEMINI_MODEL,
             messages: [{ role: "user", content: prompt }],
             stream: false,
             max_tokens: 1024,

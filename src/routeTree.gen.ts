@@ -13,6 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as PerfilRouteImport } from './routes/perfil'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as MinhasViagensIndexRouteImport } from './routes/minhas-viagens/index'
 import { Route as MinhasViagensTripIdRouteImport } from './routes/minhas-viagens/$tripId'
@@ -36,6 +39,21 @@ const ChatRoute = ChatRouteImport.update({
 const PerfilRoute = PerfilRouteImport.update({
   id: '/perfil',
   path: '/perfil',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -64,6 +82,9 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
   '/perfil': typeof PerfilRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
@@ -74,6 +95,9 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
   '/perfil': typeof PerfilRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
@@ -85,6 +109,9 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
   '/perfil': typeof PerfilRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
@@ -97,6 +124,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/chat'
     | '/perfil'
+    | '/privacidade'
+    | '/reset-password'
+    | '/termos'
     | '/api/chat'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
@@ -107,6 +137,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/chat'
     | '/perfil'
+    | '/privacidade'
+    | '/reset-password'
+    | '/termos'
     | '/api/chat'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
@@ -117,6 +150,9 @@ export interface FileRouteTypes {
     | '/auth'
     | '/chat'
     | '/perfil'
+    | '/privacidade'
+    | '/reset-password'
+    | '/termos'
     | '/api/chat'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
@@ -128,6 +164,9 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ChatRoute: typeof ChatRoute
   PerfilRoute: typeof PerfilRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  TermosRoute: typeof TermosRoute
   ApiChatRoute: typeof ApiChatRoute
   MinhasViagensTripIdRoute: typeof MinhasViagensTripIdRoute
   RoteiroTokenRoute: typeof RoteiroTokenRoute
@@ -162,6 +201,27 @@ declare module '@tanstack/react-router' {
       path: '/perfil'
       fullPath: '/perfil'
       preLoaderRoute: typeof PerfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
@@ -200,6 +260,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ChatRoute: ChatRoute,
   PerfilRoute: PerfilRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  TermosRoute: TermosRoute,
   ApiChatRoute: ApiChatRoute,
   MinhasViagensTripIdRoute: MinhasViagensTripIdRoute,
   RoteiroTokenRoute: RoteiroTokenRoute,
