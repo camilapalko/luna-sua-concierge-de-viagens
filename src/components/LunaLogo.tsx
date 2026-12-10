@@ -1,17 +1,24 @@
-import { Sparkles } from "lucide-react";
+import emblemaLuna from "@/assets/luna/emblema-luna.png";
 import { cn } from "@/lib/utils";
 
 export function LunaLogo({ className, size = 40 }: { className?: string; size?: number }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center justify-center rounded-full bg-primary/10 text-primary",
+        "inline-flex shrink-0 items-center justify-center rounded-full bg-secondary/80 p-1.5",
         className,
       )}
       style={{ width: size, height: size }}
       aria-hidden
     >
-      <Sparkles style={{ width: size * 0.5, height: size * 0.5 }} />
+      <img
+        src={emblemaLuna}
+        alt=""
+        width={size}
+        height={size}
+        decoding="async"
+        className="size-full object-contain"
+      />
     </span>
   );
 }
@@ -20,9 +27,7 @@ export function LunaWordmark({ size = 36 }: { size?: number }) {
   return (
     <span className="flex items-center gap-2">
       <LunaLogo size={size} />
-      <span className="font-display text-2xl font-medium tracking-tight text-foreground">
-        Luna
-      </span>
+      <span className="font-display text-2xl font-medium tracking-tight text-foreground">Luna</span>
     </span>
   );
 }

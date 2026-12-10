@@ -195,7 +195,12 @@ export function TripChat({
         // precisar redigitar a mensagem original.
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", content: text, error: true, ...(message ? { retryOf: message } : {}) },
+          {
+            role: "assistant",
+            content: text,
+            error: true,
+            ...(message ? { retryOf: message } : {}),
+          },
         ]);
       } finally {
         setBusy(false);
@@ -207,10 +212,7 @@ export function TripChat({
 
   const hasItinerary = firstItineraryIndex >= 0;
   const showUpsell =
-    hasItinerary &&
-    !upsellHandled &&
-    !busy &&
-    trip.profile?.["service_type"] === "Apenas Passeios";
+    hasItinerary && !upsellHandled && !busy && trip.profile?.["service_type"] === "Apenas Passeios";
 
   const handleUpsell = useCallback(
     async (kind: "hospedagem" | "voos" | "ambos") => {
@@ -349,22 +351,33 @@ export function TripChat({
           <div className="mb-3">
             <SwipeFlow
               cities={cities ?? [trip.destination]}
-              interests={Array.isArray(trip.profile?.["interests"]) ? (trip.profile["interests"] as string[]) : []}
-              days={typeof trip.profile?.["trip_duration"] === "string" ? (trip.profile["trip_duration"] as string) : ""}
+              interests={
+                Array.isArray(trip.profile?.["interests"])
+                  ? (trip.profile["interests"] as string[])
+                  : []
+              }
+              days={
+                typeof trip.profile?.["trip_duration"] === "string"
+                  ? (trip.profile["trip_duration"] as string)
+                  : ""
+              }
               onCancel={() => finishSwipe([])}
               onDone={finishSwipe}
             />
           </div>
         )}
-        {!swipeOpen && !gate && !busy && !messages.some((m) => m.role === "assistant" && isItineraryMessage(m.content)) && (
-          <button
-            type="button"
-            className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10"
-            onClick={() => setSwipeOpen(true)}
-          >
-            <Sparkles className="size-3.5" /> Escolher atrações deslizando (opcional)
-          </button>
-        )}
+        {!swipeOpen &&
+          !gate &&
+          !busy &&
+          !messages.some((m) => m.role === "assistant" && isItineraryMessage(m.content)) && (
+            <button
+              type="button"
+              className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10"
+              onClick={() => setSwipeOpen(true)}
+            >
+              <Sparkles className="size-3.5" /> Escolher atrações deslizando (opcional)
+            </button>
+          )}
         <form
           className="flex items-end gap-2"
           onSubmit={(event) => {

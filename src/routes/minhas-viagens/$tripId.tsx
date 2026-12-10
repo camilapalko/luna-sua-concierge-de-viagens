@@ -11,8 +11,15 @@ import { TripChat } from "@/components/TripChat";
 import { ItineraryView } from "@/components/ItineraryView";
 import { ShareTripPanel } from "@/components/ShareTripPanel";
 import { TripProfileDialog } from "@/components/TripProfileDialog";
+import { LunaPortrait } from "@/components/LunaAvatar";
+import { useLunaSkin } from "@/lib/luna-skins";
 import { findLatestItinerary } from "@/lib/itinerary";
-import { getTrip, updateTripStatus, saveItineraryEdit, type MessageRow } from "@/lib/trips.functions";
+import {
+  getTrip,
+  updateTripStatus,
+  saveItineraryEdit,
+  type MessageRow,
+} from "@/lib/trips.functions";
 import { useSession } from "@/hooks/useSession";
 
 export const Route = createFileRoute("/minhas-viagens/$tripId")({
@@ -59,6 +66,8 @@ function TripPage() {
     queryFn: () => fetchTrip({ data: { tripId } }),
     enabled: Boolean(session),
   });
+
+  const skin = useLunaSkin([data?.trip.destination, data?.trip.profile?.["interests"]]);
 
   // Junta o que veio do banco (data.messages) com o que o chat tem localmente
   // (liveMessages) em vez de escolher um OU outro: se o componente de chat
@@ -171,7 +180,8 @@ function TripPage() {
                 />
               </div>
             ) : (
-              <div className="card-luna p-10 text-center">
+              <div className="card-luna flex flex-col items-center p-10 text-center">
+                <LunaPortrait skin={skin} className="mb-5" />
                 <p className="font-display text-2xl">Roteiro em construção</p>
                 <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
                   Continue a conversa na aba Chat. Assim que a Luna enviar o roteiro completo, ele

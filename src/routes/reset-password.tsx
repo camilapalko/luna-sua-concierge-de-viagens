@@ -10,10 +10,7 @@ import { useSession } from "@/hooks/useSession";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
-    meta: [
-      { title: "Nova senha · Luna" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Nova senha · Luna" }, { name: "robots", content: "noindex" }],
   }),
   component: ResetPasswordPage,
 });

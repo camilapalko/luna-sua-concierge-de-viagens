@@ -74,7 +74,11 @@ export function ShareTripPanel({
         disabled={busy}
         onClick={() => void handleEnable()}
       >
-        {busy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Link2 className="mr-1.5 size-4" />}
+        {busy ? (
+          <Loader2 className="mr-1.5 size-4 animate-spin" />
+        ) : (
+          <Link2 className="mr-1.5 size-4" />
+        )}
         Compartilhar roteiro
       </Button>
     );

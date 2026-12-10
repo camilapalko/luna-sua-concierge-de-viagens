@@ -50,7 +50,13 @@ export function SwipeDiscover({
                 }
               });
               setItems((cur) =>
-                cur ? cur.map((a, i) => (i >= from && i < to && p.photos[i - from] ? { ...a, photo: p.photos[i - from]! } : a)) : cur,
+                cur
+                  ? cur.map((a, i) =>
+                      i >= from && i < to && p.photos[i - from]
+                        ? { ...a, photo: p.photos[i - from]! }
+                        : a,
+                    )
+                  : cur,
               );
             })
             .catch(() => undefined);
@@ -61,7 +67,7 @@ export function SwipeDiscover({
     return () => {
       alive = false;
     };
-  }, [load, destination, interests, days]);
+  }, [load, loadPhotos, destination, interests, days]);
 
   const current = items?.[index];
   const finished = items !== null && items.length > 0 && index >= items.length;
@@ -89,7 +95,11 @@ export function SwipeDiscover({
           <p className="text-sm font-medium">Descubra atrações em {destination}</p>
           {step && <p className="text-xs text-muted-foreground">{step}</p>}
         </div>
-        <button type="button" className="text-xs text-muted-foreground underline" onClick={onCancel}>
+        <button
+          type="button"
+          className="text-xs text-muted-foreground underline"
+          onClick={onCancel}
+        >
           Pular
         </button>
       </div>
@@ -204,7 +214,9 @@ export function SwipeDiscover({
               className="mt-1 w-full rounded-xl text-sm"
               onClick={() => onDone(liked)}
             >
-              {nextLabel ? `${nextLabel} (${liked.length})` : `Concluir com ${liked.length} escolhida(s)`}
+              {nextLabel
+                ? `${nextLabel} (${liked.length})`
+                : `Concluir com ${liked.length} escolhida(s)`}
             </Button>
           )}
         </>

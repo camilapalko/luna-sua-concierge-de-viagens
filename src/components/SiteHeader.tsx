@@ -27,27 +27,37 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link to="/" aria-label="Luna - início">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5">
+        <Link
+          to="/"
+          aria-label="Luna: voltar ao início"
+          className="inline-flex min-h-11 items-center"
+        >
           <LunaWordmark size={34} />
         </Link>
 
         {/* Telas médias/grandes: todos os botões visíveis lado a lado. */}
-        <nav className="hidden items-center gap-2 sm:flex">
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/minhas-viagens">Minhas viagens</Link>
-          </Button>
+        <nav aria-label="Principal" className="hidden items-center gap-2 sm:flex">
           {user && (
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/perfil">Meu perfil</Link>
-            </Button>
+            <>
+              <Button asChild variant="ghost" className="min-h-11 rounded-xl">
+                <Link to="/minhas-viagens">Minhas viagens</Link>
+              </Button>
+              <Button asChild variant="ghost" className="min-h-11 rounded-xl">
+                <Link to="/perfil">Meu perfil</Link>
+              </Button>
+            </>
           )}
           {user ? (
-            <Button variant="outline" size="sm" onClick={() => void signOut()}>
+            <Button
+              variant="outline"
+              className="min-h-11 rounded-xl"
+              onClick={() => void signOut()}
+            >
               Sair
             </Button>
           ) : (
-            <Button asChild size="sm">
+            <Button asChild className="min-h-11 rounded-xl px-5">
               <Link to="/auth" search={{ redirect: pathname }}>
                 Entrar
               </Link>
@@ -55,29 +65,34 @@ export function SiteHeader() {
           )}
         </nav>
 
-        {/* Celular: com "Minhas viagens" + "Meu perfil" + "Sair" a fila não
-            cabe ao lado do logo — em vez de deixar cortar/espremer, agrupa
-            tudo num menu. */}
+        {/* Celular: agrupa a conta em menu quando autenticada, ou destaca Entrar */}
         <div className="sm:hidden">
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Abrir menu">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 rounded-xl"
+                  aria-label="Abrir menu da conta"
+                >
                   <Menu className="size-5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
+              <DropdownMenuContent align="end" className="min-w-44">
+                <DropdownMenuItem asChild className="min-h-11">
                   <Link to="/minhas-viagens">Minhas viagens</Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
+                <DropdownMenuItem asChild className="min-h-11">
                   <Link to="/perfil">Meu perfil</Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => void signOut()}>Sair</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" onClick={() => void signOut()}>
+                  Sair
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button asChild size="sm">
+            <Button asChild className="min-h-11 rounded-xl px-4">
               <Link to="/auth" search={{ redirect: pathname }}>
                 Entrar
               </Link>

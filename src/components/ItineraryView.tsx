@@ -43,7 +43,13 @@ import {
 // parseado que alimenta a tela (ver src/lib/itinerary-pdf.ts). Fica isolado
 // num componente próprio só pra controlar o estado de "gerando..." sem
 // misturar com o resto da view.
-function DownloadPdfButton({ itinerary, destination }: { itinerary: Itinerary; destination: string }) {
+function DownloadPdfButton({
+  itinerary,
+  destination,
+}: {
+  itinerary: Itinerary;
+  destination: string;
+}) {
   const [generating, setGenerating] = useState(false);
 
   async function handleDownload() {
@@ -119,9 +125,7 @@ function ChecklistBlock({ items }: { items: string[] }) {
 // foto foi resolvida pro lugar). Só afeta a exibição: a extração de fotos e
 // do mapa continua usando o conteúdo bruto.
 function stripLocalMarkers(text: string): string {
-  return text
-    .replace(/\s*\{\{\s*LOCAL\s*:[^}]*\}\}/gi, "")
-    .replace(/[ \t]+$/gm, "");
+  return text.replace(/\s*\{\{\s*LOCAL\s*:[^}]*\}\}/gi, "").replace(/[ \t]+$/gm, "");
 }
 
 // Só faz sentido oferecer "Reservar" (busca no GetYourGuide) pra passeios e
@@ -197,7 +201,7 @@ function DayByDaySection({
 
   useEffect(() => {
     setDays(itinerary.dias);
-  }, [itinerary.raw]);
+  }, [itinerary.raw, itinerary.dias]);
 
   async function persist(nextDays: ItineraryDay[]) {
     const previous = days;
@@ -251,8 +255,7 @@ function DayByDaySection({
       </div>
       {editMode && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Reordene ou remova atividades: a mudança já é salva na hora, sem precisar pedir pra
-          Luna.
+          Reordene ou remova atividades: a mudança já é salva na hora, sem precisar pedir pra Luna.
         </p>
       )}
       <ol className="mt-5 space-y-6 border-l border-border pl-6">
@@ -279,16 +282,16 @@ function DayByDaySection({
                         place &&
                         !editMode &&
                         isBookableActivity(place, lodgingText) && (
-                        <a
-                          href={activityBookingUrl(place)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                        >
-                          <ExternalLink className="size-3" />
-                          Reservar {placeLabel}
-                        </a>
-                      )}
+                          <a
+                            href={activityBookingUrl(place)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            <ExternalLink className="size-3" />
+                            Reservar {placeLabel}
+                          </a>
+                        )}
                     </div>
                     {editMode && (
                       <div className="flex shrink-0 items-center gap-1">
@@ -341,7 +344,10 @@ export function ItineraryView({
   onEditDays?: ((rawContent: string) => Promise<void>) | undefined;
 }) {
   const overviewNames = useMemo(
-    () => [...extractImageNames(itinerary.hospedagem), ...extractImageNames(itinerary.restaurantes)],
+    () => [
+      ...extractImageNames(itinerary.hospedagem),
+      ...extractImageNames(itinerary.restaurantes),
+    ],
     [itinerary],
   );
   const dayMapEntries = useMemo(
@@ -373,8 +379,6 @@ export function ItineraryView({
       {destination && (
         <TripMap destination={destination} overviewNames={overviewNames} days={dayMapEntries} />
       )}
-
-
 
       <Accordion type="multiple" defaultValue={["docs"]} className="card-luna px-5">
         <AccordionItem value="docs" className="border-none">

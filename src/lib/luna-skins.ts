@@ -9,14 +9,22 @@ import resort from "@/assets/luna/luna-resort.webp";
 
 export type SkinId = "aeromoca" | "praia" | "mochileira" | "luxo" | "pet" | "neve" | "resort";
 
-export const SKINS: Record<SkinId, { src: string; label: string }> = {
-  aeromoca: { src: aeromoca, label: "Luna aeromoça" },
-  praia: { src: praia, label: "Luna na praia" },
-  mochileira: { src: mochileira, label: "Luna mochileira" },
-  luxo: { src: luxo, label: "Luna em look de luxo" },
-  pet: { src: pet, label: "Luna com seu pet" },
-  neve: { src: neve, label: "Luna na neve" },
-  resort: { src: resort, label: "Luna no resort" },
+export type SkinMeta = {
+  src: string;
+  label: string;
+  /** Coordenadas percentuais (0..100) do centro do rosto na ilustração 3:4. */
+  fx: number;
+  fy: number;
+};
+
+export const SKINS: Record<SkinId, SkinMeta> = {
+  aeromoca: { src: aeromoca, label: "Luna aeromoça", fx: 51, fy: 20 },
+  praia: { src: praia, label: "Luna na praia", fx: 48, fy: 19 },
+  mochileira: { src: mochileira, label: "Luna mochileira", fx: 49, fy: 20 },
+  luxo: { src: luxo, label: "Luna em look de luxo", fx: 49, fy: 19 },
+  pet: { src: pet, label: "Luna com seu pet", fx: 50, fy: 19 },
+  neve: { src: neve, label: "Luna na neve", fx: 48, fy: 29 },
+  resort: { src: resort, label: "Luna no resort", fx: 44, fy: 30 },
 };
 
 // Ordem de rotação quando nenhum tema se aplica.
@@ -26,17 +34,23 @@ const LAST_KEY = "luna:last-skin";
 // Primeira regra que casar vence. Texto já vem sem acento e em minúsculas.
 const RULES: Array<[SkinId, RegExp]> = [
   ["pet", /\bpet\b|cachorro|gato\b|\bcao\b/],
-  ["neve", /neve|esqui|\bski\b|alpes|aurora|lapon|islandia|suica|canada|inverno|bariloche/],
-  ["resort", /resort|all inclusive|todo incluido|\bspa\b|descanso/],
+  [
+    "neve",
+    /neve|esqui|\bski\b|alpes|aurora|lapon|islandia|suica|canada|inverno|bariloche|ushuaia|chamonix|aspen/,
+  ],
+  ["resort", /resort|all inclusive|todo incluido|\bspa\b|descanso|maldivas|punta cana|cap cana/],
   [
     "praia",
-    /praia|litoral|caribe|noronha|maldivas|cancun|punta cana|bahia|nordeste|maragogi|jericoacoara|\bilhas?\b|beach|verao|tropical|galinhas|florianopolis|trancoso|milagres|cartagena|santorini/,
+    /praia|litoral|caribe|noronha|cancun|bahia|nordeste|maragogi|jericoacoara|\bilhas?\b|beach|verao|tropical|galinhas|florianopolis|trancoso|milagres|cartagena|santorini|grecia|amalfi|bali|tailandia/,
   ],
   [
     "mochileira",
-    /mochil|trilha|aventura|trekking|camping|natureza|chapada|patagonia|ecoturismo|economic|machu|nepal/,
+    /mochil|trilha|aventura|trekking|camping|natureza|chapada|patagonia|ecoturismo|economic|machu|peru|atacama|nepal/,
   ],
-  ["luxo", /luxo|premium|sofisticad|romantic|lua de mel|vinho|gastronomi|paris|veneza|toscana/],
+  [
+    "luxo",
+    /luxo|premium|sofisticad|romantic|lua de mel|vinho|gastronomi|paris|veneza|toscana|italia|mendoza|kyoto|japao|monaco/,
+  ],
 ];
 
 function normalize(text: string): string {

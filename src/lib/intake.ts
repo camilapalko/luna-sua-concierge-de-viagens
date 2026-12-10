@@ -188,7 +188,8 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   {
     id: "usar_milhas",
     label: "Uso de milhas",
-    prompt: "Vi no seu perfil que você tem milhas cadastradas. Quer que eu considere usá-las nessa viagem?",
+    prompt:
+      "Vi no seu perfil que você tem milhas cadastradas. Quer que eu considere usá-las nessa viagem?",
     type: "single",
     options: ["Sim, considere minhas milhas", "Não, prefiro comprar passagem", "Tanto faz"],
     // "__hasMiles" é preenchido na tela de chat a partir do perfil salvo (ver

@@ -9,12 +9,14 @@ import {
 } from "@/lib/itinerary";
 import { resolvePlacePhotos, resolvePlaceLocations } from "@/lib/places.server";
 import { researchDestination, researchPlaces } from "@/lib/research.server";
+import { checkRateLimit } from "@/lib/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types";
 import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 
 type Body = { tripId?: string; message?: string };
 
 const MAX_MESSAGE_CHARS = 4000;
+const MAX_HISTORY_WINDOW = 24;
 
 function json(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {
@@ -51,7 +53,12 @@ export const Route = createFileRoute("/api/chat")({
         });
 
         const { data: claims } = await supabase.auth.getClaims(token);
-        if (!claims?.claims?.sub) return json({ error: "Sessão inválida." }, 401);
+        const userId = claims?.claims?.sub;
+        if (!userId) return json({ error: "Sessão inválida." }, 401);
+
+        if (!checkRateLimit(`chat:${userId}`, 20, 60_000)) {
+          return json({ error: "Muitas mensagens em pouco tempo. Aguarde um instante." }, 429);
+        }
 
         const body = (await request.json().catch(() => ({}))) as Body;
         if (!body.tripId) return json({ error: "Viagem não informada." }, 400);
@@ -117,13 +124,19 @@ export const Route = createFileRoute("/api/chat")({
         const contextProfile = { ...profile };
         if (!contextProfile["__research"]) delete contextProfile["__research"];
 
+        const allHistory = (history ?? []).map((m) => ({ role: m.role, content: m.content }));
+        const windowedHistory =
+          allHistory.length <= MAX_HISTORY_WINDOW + 1
+            ? allHistory
+            : [allHistory[0]!, ...allHistory.slice(-MAX_HISTORY_WINDOW)];
+
         const messages = [
           { role: "system", content: LUNA_SYSTEM_PROMPT },
           {
             role: "system",
             content: buildContextPrompt(contextProfile),
           },
-          ...(history ?? []).map((m) => ({ role: m.role, content: m.content })),
+          ...windowedHistory,
         ];
 
         // Importante: chamamos a Gemini SEM streaming (stream: false) e
@@ -177,7 +190,10 @@ export const Route = createFileRoute("/api/chat")({
           let res = await callGemini(conversation);
           let attempt = 0;
           while (res.status >= 500 && attempt < retryDelaysMs.length) {
-            const bodyText = await res.clone().text().catch(() => "");
+            const bodyText = await res
+              .clone()
+              .text()
+              .catch(() => "");
             console.error(
               `Gemini API retry ${attempt + 1}/${retryDelaysMs.length} após HTTP ${res.status}: ${bodyText.slice(0, 300)}`,
             );
@@ -216,10 +232,12 @@ export const Route = createFileRoute("/api/chat")({
             if (full.trim()) break;
             const bodyText = await aiRes.text().catch(() => "");
             const snippet = bodyText.slice(0, 300);
-            console.error(`Gemini API falhou após todas as tentativas (HTTP ${aiRes.status}): ${snippet}`);
+            console.error(
+              `Gemini API falhou após todas as tentativas (HTTP ${aiRes.status}): ${snippet}`,
+            );
             const friendlyMessage =
               aiRes.status >= 500
-                ? "A Luna está recebendo muitas mensagens ao mesmo tempo agora. Aguarde um instante e toque em \"Tentar novamente\"."
+                ? 'A Luna está recebendo muitas mensagens ao mesmo tempo agora. Aguarde um instante e toque em "Tentar novamente".'
                 : `A Luna não conseguiu responder agora. (HTTP ${aiRes.status})`;
             return json({ error: friendlyMessage }, 500);
           }
@@ -366,14 +384,14 @@ Responda somente com o roteiro reformatado.`;
           await resolvePlaceLocations(full);
         }
 
-
         await supabase
           .from("messages")
           .insert({ trip_id: trip.id, role: "assistant", content: full });
 
         const normalizedFinal = finishReason.toLowerCase().replace(/_/g, "");
         const stillTruncated =
-          (normalizedFinal === "length" || normalizedFinal === "maxtokens") && round >= MAX_CONTINUATIONS;
+          (normalizedFinal === "length" || normalizedFinal === "maxtokens") &&
+          round >= MAX_CONTINUATIONS;
 
         return json(
           {

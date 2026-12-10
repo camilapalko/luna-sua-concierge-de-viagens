@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { sanitizeSharedItinerary } from "@/lib/itinerary";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type SharedTrip = {
@@ -75,6 +76,6 @@ export const getSharedTrip = createServerFn({ method: "POST" })
       destination: trip.destination,
       origin: trip.origin,
       title: trip.title,
-      itineraryContent: trip.itinerary_content,
+      itineraryContent: sanitizeSharedItinerary(trip.itinerary_content),
     };
   });

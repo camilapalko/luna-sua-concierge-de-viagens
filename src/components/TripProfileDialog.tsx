@@ -27,14 +27,19 @@ export function TripProfileDialog({ profile }: { profile: Answers }) {
       <DialogContent className="thin-scrollbar max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Perfil desta viagem</DialogTitle>
-          <DialogDescription>O que você respondeu no intake, pra consulta rápida.</DialogDescription>
+          <DialogDescription>
+            O que você respondeu no intake, pra consulta rápida.
+          </DialogDescription>
         </DialogHeader>
         <dl className="space-y-3 text-sm">
           {answered.length === 0 && (
             <p className="text-muted-foreground">Nenhuma resposta registrada.</p>
           )}
           {answered.map((q) => (
-            <div key={q.id} className="flex flex-col gap-0.5 border-b border-border/60 pb-2 last:border-0">
+            <div
+              key={q.id}
+              className="flex flex-col gap-0.5 border-b border-border/60 pb-2 last:border-0"
+            >
               <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {q.label}
               </dt>

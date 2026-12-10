@@ -124,7 +124,6 @@ Antes de enviar QUALQUER mensagem que feche, resuma, recapitule ou finalize a vi
 5. Todo link em "Links para Reservas" usa um dos domínios permitidos (google.com, skyscanner.com.br, clickbus.com.br, buser.com.br, rentcars.com, discovercars.com, booking.com, getyourguide.com, viator.com, seguroviagem.srv.br, segurospromo.com.br, airalo.com, kiwitaxi.com, civitatis.com) — nenhum link de agência local, site de turismo regional ou qualquer outro domínio inventado, e o link do Civitatis está SEM nenhum parâmetro de cidade colado nele?
 Se a resposta a QUALQUER uma dessas perguntas for "não", você está cometendo um ERRO GRAVE: pare, descarte o rascunho e reescreva a mensagem INTEIRA no formato oficial antes de responder. Nunca envie um fechamento em texto corrido, tabela, "resumo final", "ficha da viagem", "plano final" ou qualquer estrutura alternativa. Nenhuma frase de introdução, saudação ou comentário pode vir antes da linha do cabeçalho — ela é sempre a primeira linha da mensagem. Se faltar alguma informação, decida você mesma um valor razoável e siga no formato: entregar no formato oficial é sempre mais importante do que estar completo.`;
 
-
 export function buildContextPrompt(profile: Record<string, unknown>): string {
   return `Perfil coletado no intake (use para personalizar tudo). Atenção: o campo "destination" pode ser amplo (um país ou região) — as cidades específicas ainda podem precisar ser definidas na conversa, conforme a LÓGICA DE DESCOBERTA:\n${JSON.stringify(profile, null, 2)}`;
 }

@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2, MapPinOff } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { ItineraryView } from "@/components/ItineraryView";
 import { parseItinerary } from "@/lib/itinerary";
@@ -15,6 +17,12 @@ export const Route = createFileRoute("/roteiro/$token")({
       {
         name: "description",
         content: "Confira o roteiro de viagem completo, organizado pela Luna.",
+      },
+      { property: "og:title", content: "Roteiro de viagem · Luna" },
+      {
+        property: "og:description",
+        content:
+          "Itinerário dia a dia, hospedagem, restaurantes e checklist organizados pela Luna.",
       },
     ],
   }),
@@ -31,6 +39,12 @@ function SharedItineraryPage() {
     retry: false,
   });
 
+  useEffect(() => {
+    if (!data) return;
+    const label = data.title || data.destination;
+    document.title = `Roteiro: ${label} · Luna`;
+  }, [data]);
+
   return (
     <div className="flex min-h-screen flex-col bg-luna">
       <SiteHeader />
@@ -44,11 +58,11 @@ function SharedItineraryPage() {
         {error && !isLoading && (
           <div className="card-luna mx-auto mt-16 max-w-md p-10 text-center">
             <MapPinOff className="mx-auto size-8 text-muted-foreground" />
-            <p className="mt-4 font-display text-xl font-medium">Roteiro não encontrado</p>
+            <p className="mt-4 font-display text-xl font-normal">Roteiro não encontrado</p>
             <p className="mt-2 text-sm text-muted-foreground">
               Esse link pode ter expirado ou o compartilhamento foi desativado.
             </p>
-            <Button asChild className="mt-6 rounded-xl">
+            <Button asChild className="mt-6 min-h-11 rounded-xl">
               <Link to="/">Conhecer a Luna</Link>
             </Button>
           </div>
@@ -60,7 +74,7 @@ function SharedItineraryPage() {
               <p className="text-xs font-medium uppercase tracking-widest text-primary">
                 Roteiro compartilhado
               </p>
-              <h1 className="font-display text-3xl font-medium">
+              <h1 className="font-display text-3xl font-normal">
                 {data.title || data.destination}
               </h1>
             </div>
@@ -71,6 +85,7 @@ function SharedItineraryPage() {
           </div>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }

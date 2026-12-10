@@ -9,10 +9,9 @@ lerna-debug.log*
 
 node_modules
 
-# Variaveis de ambiente (use .env.example como modelo)
-.env
-.env.*
-!.env.example
+# Variaveis de ambiente locais com segredos (.env publico e mantido pelo Lovable Cloud)
+.env.local
+.env.*.local
 dist
 dist-ssr
 .output

@@ -30,26 +30,31 @@ export const suggestRoutes = createServerFn({ method: "POST" })
     const aiKey = process.env["GEMINI_API_KEY"];
     const destination = data.destination.trim().slice(0, 120);
     if (!aiKey || !destination) return { routes: [] };
+
+    const [{ getRequest }, { checkRateLimit, clientKeyFromRequest }] = await Promise.all([
+      import("@tanstack/react-start/server"),
+      import("@/lib/rate-limit.server"),
+    ]);
+    if (!checkRateLimit(`routes:${clientKeyFromRequest(getRequest())}`, 20, 60_000)) {
+      return { routes: [] };
+    }
     const duration = (data.duration ?? "").slice(0, 60) || "nao informada";
     const interests = (data.interests ?? []).slice(0, 8).join(", ") || "variados";
     const prompt = `Destino da viagem: "${destination}". Duracao: ${duration}. Interesses: ${interests}.
 Se o destino for UMA unica cidade ou local especifico, responda exatamente {"broad":false,"routes":[]}.
 Se for um pais, regiao ou continente, responda {"broad":true,"routes":[...]} com 3 opcoes de rota realistas para essa duracao, cada uma com 1 a 3 cidades proximas entre si, escritas assim: "Lisboa + Sintra" ou "Roma + Florenca + Veneza". Varie as opcoes (uma mais enxuta, uma mais completa, uma diferente). Responda SOMENTE o JSON, sem markdown.`;
     try {
-      const res = await fetchWithRetry(
-        GEMINI_CHAT_URL,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
-          body: JSON.stringify({
-            model: GEMINI_MODEL,
-            messages: [{ role: "user", content: prompt }],
-            stream: false,
-            max_tokens: 1024,
-            reasoning_effort: "low",
-          }),
-        },
-      );
+      const res = await fetchWithRetry(GEMINI_CHAT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
+        body: JSON.stringify({
+          model: GEMINI_MODEL,
+          messages: [{ role: "user", content: prompt }],
+          stream: false,
+          max_tokens: 1024,
+          reasoning_effort: "low",
+        }),
+      });
       if (!res.ok) {
         console.error(`suggestRoutes: HTTP ${res.status}`);
         return { routes: [] };

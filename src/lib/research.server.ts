@@ -29,7 +29,7 @@ export async function researchDestination(
   const prompt = `Hoje é ${today}. Pesquise na web informações ATUAIS e úteis para quem vai visitar: ${places.join(", ")}. Período da viagem: ${when || "não definido"}.
 Liste em até 8 tópicos curtos, em português do Brasil: atrações principais fechadas ou em obras, eventos e festivais no período, dias/horários de funcionamento que costumam pegar turistas de surpresa, greves ou avisos, taxas ou regras novas, e o que precisa ser reservado com antecedência. Seja objetivo e só inclua o que encontrar com confiança. Se não achar nada relevante, responda apenas SEM_INFO.`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 12000);
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,

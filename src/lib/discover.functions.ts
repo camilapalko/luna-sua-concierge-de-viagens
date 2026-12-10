@@ -3,7 +3,6 @@ import { z } from "zod";
 import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-
 export type Attraction = {
   name: string;
   category: string;
@@ -42,20 +41,17 @@ export const discoverAttractions = createServerFn({ method: "POST" })
     const days = (data.days ?? "").slice(0, 40) || "não informado";
     const prompt = `Liste 10 atrações/experiências reais e conhecidas para visitar em "${destination}", variadas (pontos turísticos, natureza, cultura, gastronomia, vida local), priorizando os interesses: ${interests}. Duração da viagem: ${days}. Devolva SOMENTE um JSON válido (sem markdown): um array de objetos {"name": nome oficial do lugar seguido de vírgula e a cidade, "category": uma palavra ou duas (ex.: "Cultura", "Natureza", "Gastronomia"), "blurb": frase curta em português do Brasil (máx. 90 caracteres) dizendo por que vale a pena}.`;
     try {
-      const res = await fetchWithRetry(
-        GEMINI_CHAT_URL,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
-          body: JSON.stringify({
-            model: GEMINI_MODEL,
-            messages: [{ role: "user", content: prompt }],
-            stream: false,
-            max_tokens: 4096,
-            reasoning_effort: "low",
-          }),
-        },
-      );
+      const res = await fetchWithRetry(GEMINI_CHAT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
+        body: JSON.stringify({
+          model: GEMINI_MODEL,
+          messages: [{ role: "user", content: prompt }],
+          stream: false,
+          max_tokens: 4096,
+          reasoning_effort: "low",
+        }),
+      });
       if (!res.ok) {
         console.error(`discoverAttractions: HTTP ${res.status}`);
         return { attractions: [] };
@@ -85,7 +81,6 @@ export const discoverAttractions = createServerFn({ method: "POST" })
     }
   });
 
-
 // Resolve as fotos em segundo plano (depois que os cards já apareceram).
 export const attractionPhotos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -96,9 +91,7 @@ export const attractionPhotos = createServerFn({ method: "POST" })
     const names = (data.names ?? []).slice(0, 16).map((n) => String(n).slice(0, 120));
     try {
       const { resolvePlacePhotoUrl } = await import("@/lib/places.server");
-      const photos = await Promise.all(
-        names.map((n) => resolvePlacePhotoUrl(n).catch(() => "")),
-      );
+      const photos = await Promise.all(names.map((n) => resolvePlacePhotoUrl(n).catch(() => "")));
       return { photos };
     } catch (error) {
       console.error("attractionPhotos: erro", error);

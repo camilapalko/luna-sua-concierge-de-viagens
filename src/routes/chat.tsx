@@ -139,8 +139,10 @@ function ChatPage() {
   const suggestRoutesFn = useServerFn(suggestRoutes);
   const [routeOptions, setRouteOptions] = useState<string[] | null>(null);
   const question = INTAKE_QUESTIONS[index];
-  const total = visibleQuestions(answers).length;
-  const answeredCount = Object.keys(answers).length;
+  const visible = visibleQuestions(answers);
+  const total = visible.length;
+  const visibleAnsweredCount = visible.filter((q) => answers[q.id] !== undefined).length;
+  const currentStep = Math.min(total, visibleAnsweredCount + 1);
   // A Luna veste a skin do tema da viagem (praia, neve, aventura...) assim que
   // o destino/interesses aparecem; antes disso, a próxima da rotação.
   const skin = useLunaSkin([
@@ -256,7 +258,15 @@ function ChatPage() {
       // ter vindo do perfil salvo, pra nao irem pro resumo nem pro perfil da viagem.
       if (finalAnswers["service_type"] !== "Viagem Completa") {
         const cleaned: Answers = { ...finalAnswers };
-        for (const k of ["flight_time_pref", "airline_pref", "airline_name", "usar_milhas", "connections_pref", "accommodation_type"]) delete cleaned[k];
+        for (const k of [
+          "flight_time_pref",
+          "airline_pref",
+          "airline_name",
+          "usar_milhas",
+          "connections_pref",
+          "accommodation_type",
+        ])
+          delete cleaned[k];
         finalAnswers = cleaned;
       }
 
@@ -358,15 +368,39 @@ function ChatPage() {
               </Link>
               .
             </span>
-            <Button variant="ghost" size="sm" className="rounded-xl" onClick={ignoreProfileDefaults}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-xl"
+              onClick={ignoreProfileDefaults}
+            >
               <X className="mr-1 size-3.5" /> Não usar nesta viagem
             </Button>
           </div>
         )}
-        <Progress
-          value={total ? Math.min(100, (answeredCount / total) * 100) : 0}
-          className="mb-8 h-1.5"
-        />
+        <div className="sticky top-[61px] z-20 -mx-4 mb-6 border-b border-border/50 bg-background/90 px-4 py-3 backdrop-blur">
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>
+              {done
+                ? "Tudo pronto para montar seu roteiro"
+                : `Etapa ${currentStep} de ${Math.max(1, total)}`}
+            </span>
+            {!session && !done && (
+              <span className="hidden sm:inline">Respostas salvas automaticamente</span>
+            )}
+          </div>
+          <Progress
+            aria-label="Progresso do planejamento da viagem"
+            value={
+              done
+                ? 100
+                : total
+                  ? Math.min(100, Math.round((visibleAnsweredCount / total) * 100))
+                  : 0
+            }
+            className="h-1.5"
+          />
+        </div>
 
         <div className="space-y-6">
           {INTAKE_QUESTIONS.slice(0, index).map((q) =>
@@ -388,14 +422,13 @@ function ChatPage() {
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="-ml-2 text-muted-foreground"
+                  className="-ml-2 min-h-11 rounded-xl text-muted-foreground"
                   onClick={goBack}
                 >
-                  <ArrowLeft className="mr-1 size-3.5" /> Voltar
+                  <ArrowLeft className="mr-1 size-4" /> Voltar
                 </Button>
               )}
-              {index === 0 && !usedProfileDefaults && (
+              {visibleAnsweredCount <= 2 && !usedProfileDefaults && (
                 <QuickStartPanel
                   open={quickStartOpen}
                   onToggle={() => setQuickStartOpen((v) => !v)}
@@ -425,20 +458,20 @@ function ChatPage() {
                           onClick={() =>
                             setMulti((prev) => toggleMultiOption(question.id, prev, option))
                           }
-                          className={`rounded-full border px-4 py-2 text-sm transition ${
+                          className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm transition ${
                             active
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border bg-card hover:bg-secondary"
                           }`}
                         >
-                          {active && <Check className="mr-1 inline size-3.5" />}
+                          {active && <Check className="mr-1.5 inline size-3.5" />}
                           {option}
                         </button>
                       );
                     })}
                   </div>
                   <Button
-                    className="rounded-xl"
+                    className="min-h-11 rounded-xl px-6"
                     disabled={multi.length === 0}
                     onClick={() => answer(multi)}
                   >
@@ -453,7 +486,11 @@ function ChatPage() {
                     <p className="text-sm text-muted-foreground">Pensando em rotas pra você…</p>
                   )}
                   <ChipRow
-                    options={question.id === "route_choice" ? (routeOptions ?? []) : (question.suggestions ?? [])}
+                    options={
+                      question.id === "route_choice"
+                        ? (routeOptions ?? [])
+                        : (question.suggestions ?? [])
+                    }
                     onPick={(value) => answer(value)}
                     subtle
                   />
@@ -469,10 +506,13 @@ function ChatPage() {
                       value={textValue}
                       onChange={(event) => setTextValue(event.target.value)}
                       placeholder={question.placeholder ?? "Escreva aqui"}
-                      className="rounded-xl"
-                      autoFocus
+                      className="min-h-11 rounded-xl"
                     />
-                    <Button type="submit" className="rounded-xl" disabled={!textValue.trim()}>
+                    <Button
+                      type="submit"
+                      className="min-h-11 rounded-xl px-5"
+                      disabled={!textValue.trim()}
+                    >
                       Enviar
                     </Button>
                   </form>
@@ -481,34 +521,36 @@ function ChatPage() {
 
               {question.type === "dates" && (
                 <div className="card-luna flex flex-wrap items-end gap-3 p-4">
-                  <label className="text-sm">
+                  <label className="min-w-[148px] flex-1 text-sm sm:flex-none">
                     <span className="mb-1 block text-muted-foreground">Ida</span>
                     <Input
                       type="date"
                       value={start}
                       onChange={(event) => setStart(event.target.value)}
-                      className="rounded-xl"
+                      className="min-h-11 rounded-xl"
                     />
                   </label>
-                  <label className="text-sm">
+                  <label className="min-w-[148px] flex-1 text-sm sm:flex-none">
                     <span className="mb-1 block text-muted-foreground">Volta</span>
                     <Input
                       type="date"
+                      min={start || undefined}
                       value={end}
                       onChange={(event) => setEnd(event.target.value)}
-                      className="rounded-xl"
+                      className="min-h-11 rounded-xl"
                     />
                   </label>
                   <Button
-                    className="rounded-xl"
+                    className="min-h-11 rounded-xl px-5"
                     disabled={!start || !end}
                     onClick={() => answer(`${formatDate(start)} a ${formatDate(end)}`)}
                   >
                     Confirmar datas
                   </Button>
                   <Button
-                    variant="ghost"
-                    className="rounded-xl"
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 rounded-xl"
                     onClick={() => answer("Datas ainda não definidas")}
                   >
                     Ainda não sei
@@ -583,12 +625,14 @@ function QuickStartPanel({
       <button
         type="button"
         onClick={onToggle}
-        className="text-xs font-medium text-primary hover:underline underline-offset-2"
+        className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-2 hover:underline"
       >
-        {open ? "Prefiro responder as perguntas" : "✨ Já sei o que eu quero, quero ir direto ao ponto"}
+        {open
+          ? "Prefiro responder as perguntas"
+          : "✨ Já sei o que eu quero, quero ir direto ao ponto"}
       </button>
       {open && (
-        <div className="card-luna mt-3 space-y-3 p-4">
+        <div className="card-luna mt-2 space-y-3 p-4">
           <p className="text-xs text-muted-foreground">
             Escolha uma ideia pra começar mais rápido, ou descreva com suas palavras:
           </p>
@@ -598,7 +642,7 @@ function QuickStartPanel({
                 key={preset.label}
                 type="button"
                 onClick={() => onPickPreset(preset.answers)}
-                className="rounded-full border border-dashed border-border bg-background px-4 py-2 text-sm transition hover:bg-secondary"
+                className="inline-flex min-h-11 items-center rounded-full border border-dashed border-border bg-background px-4 py-2 text-sm transition hover:bg-secondary"
               >
                 {preset.label}
               </button>
@@ -615,10 +659,14 @@ function QuickStartPanel({
               value={quickText}
               onChange={(event) => onQuickTextChange(event.target.value)}
               placeholder="Ex.: lua de mel de 5 dias em Paris, orçamento alto, focada em gastronomia"
-              className="rounded-xl"
+              className="min-h-11 rounded-xl"
               disabled={loading}
             />
-            <Button type="submit" className="rounded-xl" disabled={!quickText.trim() || loading}>
+            <Button
+              type="submit"
+              className="min-h-11 rounded-xl px-5"
+              disabled={!quickText.trim() || loading}
+            >
               {loading ? <Loader2 className="size-4 animate-spin" /> : "Usar"}
             </Button>
           </form>
@@ -645,7 +693,7 @@ function ChipRow({
           key={option}
           type="button"
           onClick={() => onPick(option)}
-          className={`rounded-full border px-4 py-2 text-sm transition hover:bg-secondary ${
+          className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm transition hover:bg-secondary ${
             subtle ? "border-dashed border-border bg-background" : "border-border bg-card"
           }`}
         >

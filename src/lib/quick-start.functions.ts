@@ -3,7 +3,6 @@ import { z } from "zod";
 import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 import { INTAKE_QUESTIONS, type Answers } from "@/lib/intake";
 
-
 // Campos que o modo "conte com suas palavras" tenta preencher de uma vez só,
 // a partir de uma frase livre (ex.: "lua de mel de 5 dias em Paris, orcamento
 // alto, focada em gastronomia"). As opcoes validas de cada campo vem direto
@@ -77,7 +76,9 @@ function heuristicParse(text: string): QuickStartAnswers {
     if (v) result["travelers"] = v;
   }
   const services = ALLOWED_VALUES["service_type"] ?? [];
-  if (/s[oó] (os )?passeios|apenas passeios|somente passeios|s[oó] roteiro|apenas roteiro/.test(t)) {
+  if (
+    /s[oó] (os )?passeios|apenas passeios|somente passeios|s[oó] roteiro|apenas roteiro/.test(t)
+  ) {
     const v = services.find((x) => x === "Apenas Passeios");
     if (v) result["service_type"] = v;
   } else if (/voo|passagem|hospedagem|hotel|viagem completa/.test(t)) {
@@ -116,6 +117,14 @@ export const parseQuickStart = createServerFn({ method: "POST" })
     const base = heuristicParse(text);
     if (!aiKey) return base;
 
+    const [{ getRequest }, { checkRateLimit, clientKeyFromRequest }] = await Promise.all([
+      import("@tanstack/react-start/server"),
+      import("@/lib/rate-limit.server"),
+    ]);
+    if (!checkRateLimit(`quickstart:${clientKeyFromRequest(getRequest())}`, 15, 60_000)) {
+      return base;
+    }
+
     // Interpola as opcoes REAIS de cada campo (as mesmas de INTAKE_QUESTIONS)
     // direto no prompt, em vez de reescreve-las a mao aqui -- assim nunca
     // existe risco de a instrucao pedir um valor (ex.: sem acento) que depois
@@ -135,23 +144,22 @@ Omita qualquer campo que nao conseguir inferir com confianca da descricao. Nunca
 Descricao: "${text}"`;
 
     try {
-      const res = await fetchWithRetry(
-        GEMINI_CHAT_URL,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
-          body: JSON.stringify({
-            model: GEMINI_MODEL,
-            messages: [{ role: "user", content: prompt }],
-            stream: false,
-            max_tokens: 2048,
-            reasoning_effort: "low",
-          }),
-        },
-      );
+      const res = await fetchWithRetry(GEMINI_CHAT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
+        body: JSON.stringify({
+          model: GEMINI_MODEL,
+          messages: [{ role: "user", content: prompt }],
+          stream: false,
+          max_tokens: 2048,
+          reasoning_effort: "low",
+        }),
+      });
       if (!res.ok) {
         const bodyText = await res.text().catch(() => "");
-        console.error(`parseQuickStart: Gemini respondeu HTTP ${res.status}: ${bodyText.slice(0, 300)}`);
+        console.error(
+          `parseQuickStart: Gemini respondeu HTTP ${res.status}: ${bodyText.slice(0, 300)}`,
+        );
         return base;
       }
       const json = (await res.json()) as {

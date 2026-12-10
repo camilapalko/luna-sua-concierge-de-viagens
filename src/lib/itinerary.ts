@@ -105,7 +105,6 @@ function pickAll(sections: Record<string, string>, keywords: string[]): string {
     .join("\n\n");
 }
 
-
 function activityKind(line: string): ItineraryActivity["kind"] {
   const match = /\[(voo|refei[cç][aã]o|passeio|transporte|hospedagem)\]/i.exec(line);
   const value = normalize(match?.[1] ?? "");
@@ -116,7 +115,6 @@ function activityKind(line: string): ItineraryActivity["kind"] {
   if (value === "hospedagem") return "hospedagem";
   return "outro";
 }
-
 
 function parseDays(body: string): ItineraryDay[] {
   const chunks = body.split(/^###\s+/m).slice(1);
@@ -232,6 +230,49 @@ const ALLOWED_LINK_DOMAINS = [
   "civitatis.com",
 ];
 
+export function isAllowedLinkUrl(rawUrl: string): boolean {
+  let hostname: string;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    hostname = parsed.hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return ALLOWED_LINK_DOMAINS.some(
+    (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
+  );
+}
+
+const ALLOWED_IMAGE_DOMAINS = ["supabase.co", "loremflickr.com"];
+
+export function isAllowedImageUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const hostname = parsed.hostname.toLowerCase();
+    return ALLOWED_IMAGE_DOMAINS.some(
+      (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Sanitiza o markdown de um roteiro compartilhado publicamente (/roteiro/$token):
+// remove imagens de domínios externos desconhecidos (evita pixels de rastreio)
+// e transforma links fora da lista oficial em texto simples (evita phishing).
+export function sanitizeSharedItinerary(content: string): string {
+  return content
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (full, _alt: string, url: string) =>
+      isAllowedImageUrl(url) ? full : "",
+    )
+    .replace(/(?<!!)\[([^\]]+)\]\(([^)\s]+)\)/g, (full, label: string, url: string) =>
+      isAllowedLinkUrl(url) ? full : label,
+    )
+    .replace(/<https?:\/\/[^>\s]+>/gi, "");
+}
+
 // Confere se TODAS as URLs dentro da seção "Links para Reservas" pertencem
 // à lista de domínios permitidos acima. Aceita subdomínios (ex.:
 // "www.booking.com" e "pt.booking.com" contam como "booking.com") batendo
@@ -241,17 +282,7 @@ export function hasOnlyAllowedLinkDomains(content: string): boolean {
   const linksBody = pick(sections, ["links"]);
   if (!linksBody) return true;
   const links = extractLinks(linksBody);
-  return links.every((link) => {
-    let hostname: string;
-    try {
-      hostname = new URL(link.url).hostname.toLowerCase();
-    } catch {
-      return false;
-    }
-    return ALLOWED_LINK_DOMAINS.some(
-      (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
-    );
-  });
+  return links.every((link) => isAllowedLinkUrl(link.url));
 }
 
 // O marcador "# 🌟 SEU ROTEIRO COMPLETO" sozinho não garante roteiro pronto:
@@ -338,8 +369,7 @@ export function updateDaysInRawContent(raw: string, dias: ItineraryDay[]): strin
 
   const target = matches[targetIndex]!;
   const bodyStart = target.index! + target[0].length;
-  const bodyEnd =
-    targetIndex + 1 < matches.length ? matches[targetIndex + 1]!.index! : raw.length;
+  const bodyEnd = targetIndex + 1 < matches.length ? matches[targetIndex + 1]!.index! : raw.length;
 
   const before = raw.slice(0, bodyStart);
   const after = raw.slice(bodyEnd);

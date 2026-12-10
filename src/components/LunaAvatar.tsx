@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 import { SKINS, type SkinId } from "@/lib/luna-skins";
 
-/** Rosto da Luna em círculo (recorte do retrato da skin). Decorativo. */
+/** Rosto da Luna em círculo (centralizado pelas coordenadas de rosto de cada skin). */
 export function LunaAvatar({
   skin,
-  size = 32,
+  size = 36,
   working = false,
   className,
 }: {
@@ -13,35 +13,31 @@ export function LunaAvatar({
   working?: boolean;
   className?: string;
 }) {
+  const meta = SKINS[skin];
   return (
     <span
       aria-hidden
       className={cn(
         "relative inline-block shrink-0 overflow-hidden rounded-full border border-border bg-secondary",
-        working && "animate-pulse",
+        working && "ring-2 ring-primary/40 animate-pulse",
         className,
       )}
       style={{ width: size, height: size }}
     >
       <img
-        src={SKINS[skin].src}
+        src={meta.src}
         alt=""
         loading="lazy"
         decoding="async"
-        className="absolute inset-0 size-full origin-[55%_22%] scale-[2] object-cover object-[52%_14%]"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-auto w-[230%] max-w-none select-none"
+        style={{ transform: `translate(-${meta.fx}%, -${meta.fy}%)` }}
       />
     </span>
   );
 }
 
 /** Retrato inteiro da Luna, para estados vazios e destaques. */
-export function LunaPortrait({
-  skin,
-  className,
-}: {
-  skin: SkinId;
-  className?: string;
-}) {
+export function LunaPortrait({ skin, className }: { skin: SkinId; className?: string }) {
   return (
     <img
       src={SKINS[skin].src}

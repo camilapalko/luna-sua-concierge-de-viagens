@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { sanitizeSharedItinerary } from "@/lib/itinerary";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const tripIdSchema = z.object({ tripId: z.string().uuid() });
@@ -81,6 +82,9 @@ export const createTrip = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    const safeProfile = { ...data.profile };
+    delete safeProfile["__research"];
+
     const { data: trip, error } = await context.supabase
       .from("trips")
       .insert({
@@ -88,7 +92,7 @@ export const createTrip = createServerFn({ method: "POST" })
         destination: data.destination || "Destino a definir",
         origin: data.origin ?? null,
         title: data.destination || "Nova viagem",
-        profile: data.profile as never,
+        profile: safeProfile as never,
       })
       .select("id")
       .single();
@@ -123,12 +127,11 @@ export const updateTripStatus = createServerFn({ method: "POST" })
     const update: { status: "planejando" | "finalizada"; itinerary_content?: string } = {
       status: data.status,
     };
-    if (data.itineraryContent) update.itinerary_content = data.itineraryContent;
+    if (data.itineraryContent) {
+      update.itinerary_content = sanitizeSharedItinerary(data.itineraryContent);
+    }
 
-    const { error } = await context.supabase
-      .from("trips")
-      .update(update)
-      .eq("id", data.tripId);
+    const { error } = await context.supabase.from("trips").update(update).eq("id", data.tripId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -146,16 +149,17 @@ export const saveItineraryEdit = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    const sanitized = sanitizeSharedItinerary(data.content);
     const { error: msgError } = await context.supabase.from("messages").insert({
       trip_id: data.tripId,
       role: "assistant",
-      content: data.content,
+      content: sanitized,
     });
     if (msgError) throw new Error(msgError.message);
 
     const { error } = await context.supabase
       .from("trips")
-      .update({ status: "finalizada", itinerary_content: data.content })
+      .update({ status: "finalizada", itinerary_content: sanitized })
       .eq("id", data.tripId);
     if (error) throw new Error(error.message);
 
@@ -178,7 +182,15 @@ export const getPlaceCoordinates = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<Array<{ name: string; lat: number; lng: number }>> => {
     if (!data.names.length) return [];
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ getRequest }, { checkRateLimit, clientKeyFromRequest }, { supabaseAdmin }] =
+      await Promise.all([
+        import("@tanstack/react-start/server"),
+        import("@/lib/rate-limit.server"),
+        import("@/integrations/supabase/client.server"),
+      ]);
+    if (!checkRateLimit(`coords:${clientKeyFromRequest(getRequest())}`, 40, 60_000)) {
+      return [];
+    }
     const normalized = data.names.map((n) => n.trim().replace(/\s+/g, " ").toLowerCase());
     const { data: rows, error } = await supabaseAdmin
       .from("place_photos")

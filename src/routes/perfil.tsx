@@ -39,7 +39,13 @@ const DIETARY_OPTIONS = [
   "Kosher",
   "Nenhuma",
 ];
-const ACCOMMODATION_OPTIONS = ["Hotel", "Resort", "Apartamento/Airbnb", "Pousada boutique", "Hostel"];
+const ACCOMMODATION_OPTIONS = [
+  "Hotel",
+  "Resort",
+  "Apartamento/Airbnb",
+  "Pousada boutique",
+  "Hostel",
+];
 
 function ChipGroup({
   options,
