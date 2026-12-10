@@ -11,7 +11,12 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
+import { TRAVELPAYOUTS_SCRIPT_SRC } from "@/lib/affiliates";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+
+const SAFE_TP_SCRIPT = /^https:\/\/(emrld\.(cc|ltd)|tp\.media)\//i.test(TRAVELPAYOUTS_SCRIPT_SRC)
+  ? TRAVELPAYOUTS_SCRIPT_SRC
+  : "";
 
 function NotFoundComponent() {
   return (
@@ -136,6 +141,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="pt-BR">
       <head>
         <HeadContent />
+        {SAFE_TP_SCRIPT ? <script async src={SAFE_TP_SCRIPT} /> : null}
       </head>
       <body>
         {children}

@@ -110,10 +110,18 @@ export const Route = createFileRoute("/api/chat")({
         // definidas) e guarda no perfil; o contexto da Luna inclui o resultado.
         let profile = (trip.profile ?? {}) as unknown as Record<string, unknown>;
         if (profile["__research"] === undefined) {
-          const places = researchPlaces(profile);
+          const places = researchPlaces(profile, trip.destination);
           if (places.length > 0) {
             const when = String(profile["dates"] ?? profile["trip_duration"] ?? "");
-            const research = await researchDestination(aiKey, places, when);
+            const origin = String(profile["origin"] ?? trip.origin ?? "");
+            const budget = String(profile["budget_per_person"] ?? profile["budget"] ?? "");
+            const serviceType = String(profile["service_type"] ?? "");
+            const research = await researchDestination(aiKey, places, {
+              origin,
+              when,
+              budget,
+              serviceType,
+            });
             profile = { ...profile, __research: research ?? "" };
             await supabase
               .from("trips")

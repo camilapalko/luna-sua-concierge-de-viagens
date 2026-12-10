@@ -1,3 +1,5 @@
+import { decorateAffiliateUrl } from "@/lib/affiliates";
+
 export const ITINERARY_MARKER = "# 🌟 SEU ROTEIRO COMPLETO";
 
 export type ItineraryActivity = {
@@ -228,6 +230,13 @@ const ALLOWED_LINK_DOMAINS = [
   "airalo.com",
   "kiwitaxi.com",
   "civitatis.com",
+  // Redirecionadores oficiais dos programas de afiliados da Luna
+  "stay22.com",
+  "tp.media",
+  "admitad.com",
+  "pxf.io",
+  "sjv.io",
+  "awin1.com",
 ];
 
 export function isAllowedLinkUrl(rawUrl: string): boolean {
@@ -397,7 +406,7 @@ export function extractLinks(body: string): Array<{ label: string; url: string }
   const regex = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
   let match = regex.exec(body);
   while (match) {
-    links.push({ label: match[1]!, url: match[2]! });
+    links.push({ label: match[1]!, url: decorateAffiliateUrl(match[2]!) });
     match = regex.exec(body);
   }
   return links;

@@ -41,3 +41,22 @@ bun run format    # formatação com Prettier
 - `/perfil` · Preferências persistentes de viagem e programas de milhas
 - `/roteiro/$token` · Página pública somente leitura de roteiro compartilhado (com links e mídias sanitizados)
 - `/privacidade` e `/termos` · Política de privacidade (LGPD) e termos de uso
+
+## Monetização e Links de Afiliados (`src/lib/affiliates.ts`)
+
+Todos os links de reserva (na seção _Hospedagem Sugerida_, nos itens `[passeio]` do _Roteiro Dia a Dia_, nas abas de _Links para Reservas_, nos roteiros públicos `/roteiro/$token` e no **PDF** baixado) passam automaticamente por `decorateAffiliateUrl` em `src/lib/affiliates.ts`.
+
+Basta preencher os códigos conforme cada cadastro for aprovado (veja todos os nomes em `.env.example`):
+
+1. **Stay22 (Booking, Expedia, Hotels.com, Vrbo, Agoda):** `VITE_AFFILIATE_STAY22_AID`
+2. **Travelpayouts (GetYourGuide, Viator etc.):** `VITE_TRAVELPAYOUTS_SCRIPT_SRC` (script automático no site) e/ou `VITE_TRAVELPAYOUTS_MARKER` + `VITE_TRAVELPAYOUTS_TRS` + `VITE_TP_PROGRAM_*` (também monetiza links dentro do PDF)
+3. **Skyscanner (Impact):** `VITE_AFFILIATE_SKYSCANNER_IMPACT_BASE`
+4. **ClickBus:** `VITE_AFFILIATE_CLICKBUS_BASE` ou `VITE_AFFILIATE_CLICKBUS_REF`
+5. **Buser (Admitad):** `VITE_AFFILIATE_BUSER_ADMITAD_BASE`
+6. **Rentcars:** `VITE_AFFILIATE_RENTCARS_CODE` ou `VITE_AFFILIATE_RENTCARS_BASE`
+7. **Discover Cars:** `VITE_TP_PROGRAM_DISCOVERCARS` ou `VITE_AFFILIATE_DISCOVERCARS_AID`
+8. **Real Seguro Viagem:** `VITE_AFFILIATE_REALSEGURO_CODE`
+9. **Seguros Promo:** `VITE_AFFILIATE_SEGUROSPROMO_CODE`
+10. **Airalo (Impact / Travelpayouts):** `VITE_AFFILIATE_AIRALO_IMPACT_BASE` ou `VITE_TP_PROGRAM_AIRALO`
+11. **Kiwitaxi:** `VITE_TP_PROGRAM_KIWITAXI` ou `VITE_AFFILIATE_KIWITAXI_PAP`
+12. **Civitatis:** `VITE_AFFILIATE_CIVITATIS_AID`

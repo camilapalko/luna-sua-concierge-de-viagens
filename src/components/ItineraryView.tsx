@@ -38,6 +38,7 @@ import {
   type ItineraryActivity,
   type ItineraryDay,
 } from "@/lib/itinerary";
+import { activityBookingUrl, extractSuggestedHotelActions } from "@/lib/affiliates";
 
 // Botão de download do roteiro em PDF — usa o MESMO objeto `itinerary` já
 // parseado que alimenta a tela (ver src/lib/itinerary-pdf.ts). Fica isolado
@@ -146,10 +147,6 @@ function isBookableActivity(place: string, lodgingText: string): boolean {
   // Nome que aparece na seção de hospedagem sugerida = hotel/pousada.
   if (lodgingText.toLowerCase().includes(label.toLowerCase())) return false;
   return true;
-}
-
-function activityBookingUrl(place: string): string {
-  return `https://www.getyourguide.com/s/?q=${encodeURIComponent(place)}`;
 }
 
 function LinkCards({ body, empty }: { body: string; empty: string }) {
@@ -361,6 +358,11 @@ export function ItineraryView({
       }),
     [itinerary],
   );
+  const hotelActions = useMemo(
+    () =>
+      extractSuggestedHotelActions(itinerary.hospedagem, itinerary.linksHospedagem, destination),
+    [itinerary.hospedagem, itinerary.linksHospedagem, destination],
+  );
   return (
     <div className="space-y-6">
       <header className="rounded-2xl bg-gradient-to-br from-primary/10 via-secondary/40 to-accent/30 p-6">
@@ -405,6 +407,23 @@ export function ItineraryView({
           <div className="mt-4">
             <Markdown content={stripLocalMarkers(itinerary.hospedagem)} />
           </div>
+          {hotelActions.length > 0 && (
+            <div className="mt-5 flex flex-wrap gap-2.5 border-t border-border/60 pt-4">
+              {hotelActions.map((hotel) => (
+                <Button
+                  key={hotel.url}
+                  asChild
+                  size="sm"
+                  variant="secondary"
+                  className="rounded-xl"
+                >
+                  <a href={hotel.url} target="_blank" rel="noopener noreferrer">
+                    Ver tarifas: {hotel.label} <ExternalLink className="ml-1.5 size-3.5" />
+                  </a>
+                </Button>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -478,6 +497,10 @@ export function ItineraryView({
             )}
           </TabsContent>
         </Tabs>
+        <p className="mt-5 border-t border-border/50 pt-3 text-xs text-muted-foreground">
+          Links diretos para parceiros oficiais: você reserva pelo mesmo preço do site e apoia a
+          Luna sem nenhum custo adicional.
+        </p>
       </section>
 
       {itinerary.dicas && (
