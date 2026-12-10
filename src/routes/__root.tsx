@@ -14,7 +14,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { TRAVELPAYOUTS_SCRIPT_SRC } from "@/lib/affiliates";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
-const SAFE_TP_SCRIPT = /^https:\/\/(emrld\.(cc|ltd)|tp\.media)\//i.test(TRAVELPAYOUTS_SCRIPT_SRC)
+const SAFE_TP_SCRIPT = /^https:\/\/(emrld(tp)?\.(cc|ltd|com)|tp\.media)\//i.test(
+  TRAVELPAYOUTS_SCRIPT_SRC,
+)
   ? TRAVELPAYOUTS_SCRIPT_SRC
   : "";
 
@@ -141,6 +143,11 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="pt-BR">
       <head>
         <HeadContent />
+        <meta
+          name="impact-site-verification"
+          content="6670479c-b77f-47d7-a064-34743710c941"
+          {...({ value: "6670479c-b77f-47d7-a064-34743710c941" } as Record<string, string>)}
+        />
         {SAFE_TP_SCRIPT ? <script async src={SAFE_TP_SCRIPT} /> : null}
       </head>
       <body>
