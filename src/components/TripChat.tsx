@@ -10,9 +10,10 @@ import { ItineraryView } from "@/components/ItineraryView";
 import { LunaLogo } from "@/components/LunaLogo";
 import { LunaAvatar } from "@/components/LunaAvatar";
 import { useLunaSkin, type SkinId } from "@/lib/luna-skins";
-import { SwipeDiscover } from "@/components/SwipeDiscover";
+import { SwipeFlow } from "@/components/SwipeFlow";
 import { isItineraryMessage, parseItinerary } from "@/lib/itinerary";
 import { supabase } from "@/integrations/supabase/client";
+import { upgradeTripToComplete } from "@/lib/trip-upsell.functions";
 import { updateTripStatus, type MessageRow, type TripRow } from "@/lib/trips.functions";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +37,23 @@ const WAIT_MESSAGES = [
   "Quase lá, só dando os últimos retoques…",
 ];
 
+// Cidades da viagem para o deslizar: a rota escolhida no questionario, ou os
+// lugares que a pessoa digitou. Sem nenhuma dessas, devolve null (destino
+// amplo demais: a Luna ainda precisa definir a rota na conversa).
+function tripCities(profile: TripRow["profile"] | null | undefined): string[] | null {
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const route = str(profile?.["route_choice"]);
+  const specifics = str(profile?.["destination_specifics"]);
+  const ignored = ["Pode montar a rota pra mim", "Já sei quais lugares quero visitar"];
+  const raw = route || (ignored.includes(specifics) ? "" : specifics);
+  const list = raw
+    .split(/\s*(?:\+|,|;|\be\b|\/)\s*/i)
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  return list.length > 0 ? list : null;
+}
+
 export function TripChat({
   trip,
   initialMessages,
@@ -51,6 +69,18 @@ export function TripChat({
   const [showSlowHint, setShowSlowHint] = useState(false);
   const [waitStep, setWaitStep] = useState(0);
   const [swipeOpen, setSwipeOpen] = useState(false);
+  const cities = useMemo(() => tripCities(trip.profile), [trip.profile]);
+  // Viagem nova so de passeios com rota definida: abre o deslizar ANTES da
+  // primeira resposta da Luna (a pessoa pode pular).
+  const [gate, setGate] = useState(
+    () =>
+      !!tripCities(trip.profile) &&
+      trip.profile?.["service_type"] === "Apenas Passeios" &&
+      initialMessages.length === 1 &&
+      initialMessages[0]?.role === "user",
+  );
+  const [upsellHandled, setUpsellHandled] = useState(false);
+  const upgrade = useServerFn(upgradeTripToComplete);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
@@ -175,6 +205,58 @@ export function TripChat({
     [trip.id, markFinished, queryClient],
   );
 
+  const hasItinerary = firstItineraryIndex >= 0;
+  const showUpsell =
+    hasItinerary &&
+    !upsellHandled &&
+    !busy &&
+    trip.profile?.["service_type"] === "Apenas Passeios";
+
+  const handleUpsell = useCallback(
+    async (kind: "hospedagem" | "voos" | "ambos") => {
+      setUpsellHandled(true);
+      try {
+        await upgrade({ data: { tripId: trip.id } });
+      } catch (error) {
+        setUpsellHandled(false);
+        toast.error(error instanceof Error ? error.message : "Não consegui atualizar a viagem.");
+        return;
+      }
+      const what =
+        kind === "hospedagem"
+          ? "sugestões de hospedagem"
+          : kind === "voos"
+            ? "opções de voo"
+            : "sugestões de hospedagem e opções de voo";
+      const ask =
+        kind === "hospedagem"
+          ? "tipo de hospedagem"
+          : kind === "voos"
+            ? "cidade de origem e horário preferido"
+            : "tipo de hospedagem, cidade de origem e horário de voo preferido";
+      void send(
+        `Quero também ${what} para esses passeios. Pergunte só as preferências que ainda faltam (${ask}) e depois atualize o roteiro completo incluindo essas seções e os links de reserva.`,
+      );
+    },
+    [upgrade, trip.id, send],
+  );
+
+  const finishSwipe = useCallback(
+    (liked: string[]) => {
+      setSwipeOpen(false);
+      const msg = `Escolhi estas atrações deslizando e quero que o roteiro priorize todas elas: ${liked.join("; ")}. Monte AGORA o roteiro completo no formato final (cabeçalho e todas as seções), sem me fazer perguntas e sem propor a divisão dos dias para eu confirmar. Se o mês não estiver definido, assuma uma época neutra e me avise no final.`;
+      if (gate) {
+        started.current = true;
+        setGate(false);
+        if (liked.length > 0) void send(msg);
+        else void send();
+      } else if (liked.length > 0) {
+        void send(msg);
+      }
+    },
+    [gate, send],
+  );
+
   const retry = useCallback(
     (message: string) => {
       void send(message, { skipPush: true });
@@ -184,12 +266,13 @@ export function TripChat({
 
   useEffect(() => {
     if (started.current) return;
+    if (gate) return;
     const last = initialMessages[initialMessages.length - 1];
     if (last && last.role === "user") {
       started.current = true;
       void send();
     }
-  }, [initialMessages, send]);
+  }, [initialMessages, send, gate]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -229,23 +312,51 @@ export function TripChat({
       </div>
 
       <div className="border-t border-border/70 bg-background/80 px-4 pb-4 pt-4 sm:px-6">
-        {swipeOpen && (
+        {showUpsell && (
+          <div className="mb-3 rounded-2xl border border-primary/20 bg-primary/5 p-3">
+            <p className="text-sm font-medium">Quer que eu complete sua viagem?</p>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Posso sugerir onde ficar e opções de voo para esses passeios.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["hospedagem", "Sugerir hospedagem"],
+                  ["voos", "Ver opções de voo"],
+                  ["ambos", "Os dois"],
+                ] as const
+              ).map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="rounded-full border border-primary/30 bg-background px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10"
+                  onClick={() => void handleUpsell(kind)}
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="rounded-full px-3 py-1.5 text-xs text-muted-foreground underline"
+                onClick={() => setUpsellHandled(true)}
+              >
+                Agora não
+              </button>
+            </div>
+          </div>
+        )}
+        {(swipeOpen || gate) && (
           <div className="mb-3">
-            <SwipeDiscover
-              destination={trip.destination}
+            <SwipeFlow
+              cities={cities ?? [trip.destination]}
               interests={Array.isArray(trip.profile?.["interests"]) ? (trip.profile["interests"] as string[]) : []}
               days={typeof trip.profile?.["trip_duration"] === "string" ? (trip.profile["trip_duration"] as string) : ""}
-              onCancel={() => setSwipeOpen(false)}
-              onDone={(liked) => {
-                setSwipeOpen(false);
-                void send(
-                  `Escolhi estas atrações deslizando e quero que o roteiro priorize todas elas: ${liked.join("; ")}.`,
-                );
-              }}
+              onCancel={() => finishSwipe([])}
+              onDone={finishSwipe}
             />
           </div>
         )}
-        {!swipeOpen && !busy && !messages.some((m) => m.role === "assistant" && isItineraryMessage(m.content)) && (
+        {!swipeOpen && !gate && !busy && !messages.some((m) => m.role === "assistant" && isItineraryMessage(m.content)) && (
           <button
             type="button"
             className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10"
