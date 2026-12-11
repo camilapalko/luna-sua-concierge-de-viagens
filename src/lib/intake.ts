@@ -15,7 +15,17 @@ export type IntakeQuestion = {
 
 const isOnlyTours = (a: Answers) => a["service_type"] !== "Viagem Completa";
 
-// Ordem pensada em blocos que fazem sentido conversar juntos, um assunto de
+export const DETAILS_SKIP = "Já pode montar";
+export const DETAILS_MORE = "Quero detalhar agora";
+
+// Perguntas de detalhe so aparecem para quem escolheu detalhar.
+const skipDetails = (a: Answers) => a["details_choice"] !== DETAILS_MORE;
+
+// O questionario tem duas partes: o essencial (destino, datas, quem vai,
+// orcamento e interesses) e, so para quem quiser, os detalhes (voo,
+// hospedagem, ritmo, restricoes, pedidos). A divisao existe porque 19
+// perguntas no celular faziam muita gente parar no meio. Dentro de cada parte,
+// a ordem segue blocos que fazem sentido conversar juntos, um assunto de
 // cada vez, em vez de pular entre temas: (1) quem/o quê, (2) quando, (3) com
 // quem, (4) orçamento, (5) logística de voo/hospedagem, (6) preferências de
 // experiência, (7) pedidos finais. Isso evita, por exemplo, perguntar sobre
@@ -93,17 +103,6 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     skip: (a) => a["dates"] !== "Datas ainda não definidas",
   },
   {
-    id: "date_flexibility",
-    label: "Flexibilidade de datas",
-    prompt: "Suas datas são flexíveis?",
-    type: "single",
-    options: ["Datas fixas", "Flexível 1–3 dias", "Flexível 1 semana", "Bem flexível"],
-    // Não faz sentido perguntar se as datas são flexíveis quando a pessoa
-    // ainda nem escolheu quando vai viajar — essa pergunta só importa depois
-    // que já existe uma data de referência para ser (in)flexível em torno dela.
-    skip: (a) => isOnlyTours(a) || a["dates"] === "Datas ainda não definidas",
-  },
-  {
     id: "travelers",
     label: "Companhia",
     prompt: "Com quem você vai viajar?",
@@ -148,72 +147,6 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     ],
   },
   {
-    id: "budget",
-    label: "Estilo de viagem",
-    // Fica logo depois do orçamento em R$ de propósito: ali é "quanto",
-    // aqui é "que tipo de experiência" (ex.: dá pra ter um orçamento alto e
-    // ainda assim preferir uma viagem mais simples/econômica no estilo).
-    prompt: "E dentro desse valor, qual estilo de viagem combina mais com você?",
-    type: "single",
-    options: ["Econômico", "Moderado", "Luxo", "Flexível"],
-  },
-  {
-    id: "flight_time_pref",
-    label: "Horário de voo",
-    prompt: "Você prefere voar em qual horário?",
-    type: "single",
-    options: ["Manhã", "Tarde", "Noite", "Tanto faz"],
-    skip: isOnlyTours,
-  },
-  {
-    id: "airline_pref",
-    label: "Preferência de companhia aérea",
-    prompt: "Você tem alguma companhia aérea preferida?",
-    type: "single",
-    options: [
-      "Só quero voar por uma companhia específica",
-      "Tenho preferência, mas topo outra se for mais barata ou tiver horário melhor",
-      "Sem preferência",
-    ],
-    skip: isOnlyTours,
-  },
-  {
-    id: "airline_name",
-    label: "Qual companhia",
-    prompt: "Qual companhia?",
-    type: "single",
-    options: ["LATAM", "GOL", "Azul", "Companhia internacional"],
-    skip: (a) => isOnlyTours(a) || a["airline_pref"] === "Sem preferência",
-  },
-  {
-    id: "usar_milhas",
-    label: "Uso de milhas",
-    prompt:
-      "Vi no seu perfil que você tem milhas cadastradas. Quer que eu considere usá-las nessa viagem?",
-    type: "single",
-    options: ["Sim, considere minhas milhas", "Não, prefiro comprar passagem", "Tanto faz"],
-    // "__hasMiles" é preenchido na tela de chat a partir do perfil salvo (ver
-    // chat.tsx) — não é uma pergunta visível, só um sinal pra saber se vale a
-    // pena perguntar isso aqui.
-    skip: (a) => isOnlyTours(a) || a["__hasMiles"] !== "yes",
-  },
-  {
-    id: "connections_pref",
-    label: "Conexões",
-    prompt: "E sobre conexões?",
-    type: "single",
-    options: ["Só voo direto", "Aceito 1 conexão", "Aceito várias se for mais barato"],
-    skip: isOnlyTours,
-  },
-  {
-    id: "accommodation_type",
-    label: "Hospedagem",
-    prompt: "Que tipo de hospedagem combina mais com você?",
-    type: "single",
-    options: ["Hotel", "Resort", "Apartamento/Airbnb", "Pousada boutique", "Hostel"],
-    skip: isOnlyTours,
-  },
-  {
     id: "interests",
     label: "Interesses",
     prompt: "O que você mais quer viver nessa viagem? (pode escolher vários)",
@@ -229,11 +162,101 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     ],
   },
   {
+    id: "details_choice",
+    label: "Detalhes",
+    // Divide o questionario em duas partes: o essencial acima e os detalhes
+    // (voo, hospedagem, ritmo, restricoes...) abaixo. Quem escolhe "Já pode
+    // montar" pula direto pro fim, e a Luna pergunta o que faltar na conversa.
+    prompt:
+      "Já tenho o essencial! Quer ajustar detalhes de voo, hospedagem e ritmo agora, ou prefere que eu pergunte o que faltar durante a conversa?",
+    type: "single",
+    options: [DETAILS_SKIP, DETAILS_MORE],
+  },
+  {
+    id: "date_flexibility",
+    label: "Flexibilidade de datas",
+    prompt: "Suas datas são flexíveis?",
+    type: "single",
+    options: ["Datas fixas", "Flexível 1–3 dias", "Flexível 1 semana", "Bem flexível"],
+    // Não faz sentido perguntar se as datas são flexíveis quando a pessoa
+    // ainda nem escolheu quando vai viajar — essa pergunta só importa depois
+    // que já existe uma data de referência para ser (in)flexível em torno dela.
+    skip: (a) => skipDetails(a) || isOnlyTours(a) || a["dates"] === "Datas ainda não definidas",
+  },
+  {
+    id: "budget",
+    label: "Estilo de viagem",
+    // Fica logo depois do orçamento em R$ de propósito: ali é "quanto",
+    // aqui é "que tipo de experiência" (ex.: dá pra ter um orçamento alto e
+    // ainda assim preferir uma viagem mais simples/econômica no estilo).
+    prompt: "E dentro desse valor, qual estilo de viagem combina mais com você?",
+    type: "single",
+    options: ["Econômico", "Moderado", "Luxo", "Flexível"],
+    skip: skipDetails,
+  },
+  {
+    id: "flight_time_pref",
+    label: "Horário de voo",
+    prompt: "Você prefere voar em qual horário?",
+    type: "single",
+    options: ["Manhã", "Tarde", "Noite", "Tanto faz"],
+    skip: (a) => skipDetails(a) || isOnlyTours(a),
+  },
+  {
+    id: "airline_pref",
+    label: "Preferência de companhia aérea",
+    prompt: "Você tem alguma companhia aérea preferida?",
+    type: "single",
+    options: [
+      "Só quero voar por uma companhia específica",
+      "Tenho preferência, mas topo outra se for mais barata ou tiver horário melhor",
+      "Sem preferência",
+    ],
+    skip: (a) => skipDetails(a) || isOnlyTours(a),
+  },
+  {
+    id: "airline_name",
+    label: "Qual companhia",
+    prompt: "Qual companhia?",
+    type: "single",
+    options: ["LATAM", "GOL", "Azul", "Companhia internacional"],
+    skip: (a) => skipDetails(a) || isOnlyTours(a) || a["airline_pref"] === "Sem preferência",
+  },
+  {
+    id: "usar_milhas",
+    label: "Uso de milhas",
+    prompt:
+      "Vi no seu perfil que você tem milhas cadastradas. Quer que eu considere usá-las nessa viagem?",
+    type: "single",
+    options: ["Sim, considere minhas milhas", "Não, prefiro comprar passagem", "Tanto faz"],
+    // "__hasMiles" é preenchido na tela de chat a partir do perfil salvo (ver
+    // chat.tsx) — não é uma pergunta visível, só um sinal pra saber se vale a
+    // pena perguntar isso aqui.
+    skip: (a) => skipDetails(a) || isOnlyTours(a) || a["__hasMiles"] !== "yes",
+  },
+  {
+    id: "connections_pref",
+    label: "Conexões",
+    prompt: "E sobre conexões?",
+    type: "single",
+    options: ["Só voo direto", "Aceito 1 conexão", "Aceito várias se for mais barato"],
+    skip: (a) => skipDetails(a) || isOnlyTours(a),
+  },
+  {
+    id: "accommodation_type",
+    label: "Hospedagem",
+    prompt: "Que tipo de hospedagem combina mais com você?",
+    type: "single",
+    options: ["Hotel", "Resort", "Apartamento/Airbnb", "Pousada boutique", "Hostel"],
+    skip: (a) => skipDetails(a) || isOnlyTours(a),
+  },
+  {
     id: "travel_pace",
     label: "Ritmo",
     prompt: "Qual ritmo você prefere no dia a dia?",
     type: "single",
     options: ["Relaxado", "Moderado", "Intenso"],
+    skip: skipDetails,
   },
   {
     id: "route_choice",
@@ -245,7 +268,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     // So aparece quando a pessoa pediu pra Luna montar a rota. As opcoes sao
     // geradas na hora (ver suggestRoutes); se o destino ja for uma cidade
     // unica, a propria tela responde sozinha com o destino e segue.
-    skip: (a) => a["destination_specifics"] !== "Pode montar a rota pra mim",
+    skip: (a) => skipDetails(a) || a["destination_specifics"] !== "Pode montar a rota pra mim",
   },
   {
     id: "dietary_restrictions",
@@ -253,6 +276,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     prompt: "Alguma restrição alimentar que eu deva considerar?",
     type: "multi",
     options: ["Vegetariano", "Vegano", "Sem Glúten", "Sem Lactose", "Halal", "Kosher", "Nenhuma"],
+    skip: skipDetails,
   },
   {
     id: "special_requests",
@@ -268,6 +292,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
       "Viagem de trabalho",
       "Nada especial",
     ],
+    skip: skipDetails,
   },
 ];
 
@@ -309,6 +334,19 @@ export function visibleQuestions(answers: Answers): IntakeQuestion[] {
   return INTAKE_QUESTIONS.filter((q) => !q.skip?.(answers));
 }
 
+// Perguntas usadas no contador "Etapa X de Y". Enquanto a pessoa ainda nao
+// escolheu o tipo de servico ou se quer detalhar, conta o caminho mais
+// provavel (viagem completa, sem detalhes), para o total nao pular de um
+// numero para outro bem maior depois da primeira resposta.
+export function progressQuestions(answers: Answers): IntakeQuestion[] {
+  const assumed: Answers = {
+    service_type: "Viagem Completa",
+    details_choice: DETAILS_SKIP,
+    ...answers,
+  };
+  return visibleQuestions(assumed);
+}
+
 export function nextQuestionIndex(answers: Answers, from: number): number {
   for (let i = from; i < INTAKE_QUESTIONS.length; i++) {
     const q = INTAKE_QUESTIONS[i]!;
@@ -335,9 +373,9 @@ export function formatAnswer(value: string | string[] | undefined): string {
 }
 
 export function profileSummary(answers: Answers, milesPrograms: MilesProgram[] = []): string {
-  const lines = INTAKE_QUESTIONS.filter((q) => answers[q.id] !== undefined).map(
-    (q) => `- ${q.label}: ${formatAnswer(answers[q.id])}`,
-  );
+  const lines = INTAKE_QUESTIONS.filter(
+    (q) => q.id !== "details_choice" && answers[q.id] !== undefined,
+  ).map((q) => `- ${q.label}: ${formatAnswer(answers[q.id])}`);
 
   // Só entra no resumo se a pessoa topou usar milhas nessa viagem — evita
   // mandar pra Luna um dado que ela nem vai usar quando a resposta foi
@@ -347,6 +385,14 @@ export function profileSummary(answers: Answers, milesPrograms: MilesProgram[] =
       .map((m) => (m.notes ? `${m.program} (${m.notes})` : m.program))
       .join(", ");
     lines.push(`- Milhas disponíveis: ${milesLine}`);
+  }
+
+  // Quem pulou os detalhes no questionario espera que a Luna pergunte o que
+  // faltar (voo, hospedagem, ritmo, restricoes) ao longo da conversa.
+  if (answers["details_choice"] === DETAILS_SKIP) {
+    lines.push(
+      "- Detalhes de voo, hospedagem, ritmo e restrições: ainda não respondi, pode me perguntar o que precisar durante o planejamento.",
+    );
   }
 
   return [

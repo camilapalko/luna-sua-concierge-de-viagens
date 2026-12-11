@@ -16,7 +16,7 @@ import {
   previousQuestionIndex,
   profileSummary,
   formatAnswer,
-  visibleQuestions,
+  progressQuestions,
   toggleMultiOption,
   type Answers,
 } from "@/lib/intake";
@@ -142,7 +142,7 @@ function ChatPage() {
   const suggestRoutesFn = useServerFn(suggestRoutes);
   const [routeOptions, setRouteOptions] = useState<string[] | null>(null);
   const question = INTAKE_QUESTIONS[index];
-  const visible = visibleQuestions(answers);
+  const visible = progressQuestions(answers);
   const total = visible.length;
   const visibleAnsweredCount = visible.filter((q) => answers[q.id] !== undefined).length;
   const currentStep = Math.min(total, visibleAnsweredCount + 1);
