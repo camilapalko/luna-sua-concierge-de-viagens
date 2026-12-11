@@ -33,6 +33,11 @@ function Privacidade() {
             conversa com a Luna.
           </li>
           <li>Roteiros gerados, incluindo os que você decidir compartilhar por link.</li>
+          <li>
+            Uso do site: as etapas do planejamento que você percorre (por exemplo, começar ou
+            concluir o questionário), ligadas a um identificador anônimo guardado no seu navegador,
+            para entendermos onde melhorar a experiência.
+          </li>
         </ul>
       </section>
 

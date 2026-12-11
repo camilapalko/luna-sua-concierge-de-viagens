@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { upgradeTripToComplete } from "@/lib/trip-upsell.functions";
 import { updateTripStatus, type MessageRow, type TripRow } from "@/lib/trips.functions";
 import { cn } from "@/lib/utils";
+import { trackStep } from "@/lib/funnel";
 
 type ChatMessage = Pick<MessageRow, "role" | "content"> & {
   id?: string;
@@ -84,6 +85,11 @@ export function TripChat({
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
+  // Se esta conversa ja tinha um roteiro completo quando abriu. Separa o
+  // primeiro roteiro gerado das reemissoes depois de um ajuste.
+  const hadItinerary = useRef(
+    initialMessages.some((m) => m.role === "assistant" && isItineraryMessage(m.content)),
+  );
   const markFinished = useServerFn(updateTripStatus);
   const queryClient = useQueryClient();
   const skin = useLunaSkin([
@@ -177,6 +183,11 @@ export function TripChat({
         // e "esconde" o roteiro recém-gerado até um refresh manual).
         void queryClient.invalidateQueries({ queryKey: ["trip", trip.id] });
         if (isItineraryMessage(full)) {
+          trackStep("roteiro_gerado", {
+            tripId: trip.id,
+            meta: { primeiro: !hadItinerary.current },
+          });
+          hadItinerary.current = true;
           // Chama sempre que a resposta tiver o roteiro completo — mesmo se a
           // viagem já estava "finalizada" antes (edição pós-finalização) —
           // porque também precisamos atualizar itinerary_content com a nova
@@ -189,6 +200,7 @@ export function TripChat({
         }
       } catch (error) {
         const text = error instanceof Error ? error.message : "Erro ao falar com a Luna.";
+        trackStep("erro_resposta", { tripId: trip.id, meta: { erro: text.slice(0, 200) } });
         toast.error(text);
         // Além do toast (que pode passar despercebido), deixa um aviso visível
         // dentro da própria conversa, com a opção de tentar de novo sem

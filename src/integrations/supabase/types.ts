@@ -14,6 +14,41 @@ export type Database = {
   }
   public: {
     Tables: {
+      funnel_events: {
+        Row: {
+          created_at: string
+          id: string
+          meta: Json
+          session_id: string
+          step: string
+          trip_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          meta?: Json
+          session_id: string
+          step: string
+          trip_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          meta?: Json
+          session_id?: string
+          step?: string
+          trip_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "funnel_events_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           content: string

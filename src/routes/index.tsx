@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { trackStep } from "@/lib/funnel";
 import {
   Sparkles,
   MessagesSquare,
@@ -117,7 +118,10 @@ function Home() {
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Button asChild size="lg" className="min-h-12 w-full rounded-2xl sm:w-auto">
-                <Link to="/chat">
+                <Link
+                  to="/chat"
+                  onClick={() => trackStep("landing_cta", { meta: { local: "topo" } })}
+                >
                   Começar meu planejamento <ArrowRight className="ml-1 size-4" />
                 </Link>
               </Button>
@@ -201,7 +205,12 @@ function Home() {
               de salvar o roteiro.
             </p>
             <Button asChild size="lg" className="mt-6 min-h-12 w-full rounded-2xl sm:w-auto">
-              <Link to="/chat">Começar meu planejamento</Link>
+              <Link
+                to="/chat"
+                onClick={() => trackStep("landing_cta", { meta: { local: "rodape" } })}
+              >
+                Começar meu planejamento
+              </Link>
             </Button>
           </div>
         </section>

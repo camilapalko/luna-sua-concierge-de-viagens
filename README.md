@@ -42,6 +42,10 @@ bun run format    # formatação com Prettier
 - `/roteiro/$token` · Página pública somente leitura de roteiro compartilhado (com links e mídias sanitizados)
 - `/privacidade` e `/termos` · Política de privacidade (LGPD) e termos de uso
 
+## Medição do funil (`src/lib/funnel.ts`)
+
+Cada etapa que a pessoa percorre vira uma linha na tabela `funnel_events` (gravada só pelo servidor, em `src/lib/funnel.functions.ts`), ligada a um id anônimo do navegador (`luna:sid` no localStorage). Etapas: `landing_cta`, `intake_iniciado`, `intake_concluido`, `login_pedido`, `viagem_criada`, `roteiro_gerado` e `erro_resposta`. O clique em link de reserva ainda não é medido.
+
 ## Monetização e Links de Afiliados (`src/lib/affiliates.ts`)
 
 Todos os links de reserva (na seção _Hospedagem Sugerida_, nos itens `[passeio]` do _Roteiro Dia a Dia_, nas abas de _Links para Reservas_, nos roteiros públicos `/roteiro/$token` e no **PDF** baixado) passam automaticamente por `decorateAffiliateUrl` em `src/lib/affiliates.ts`.

@@ -25,6 +25,7 @@ import { getMyProfile } from "@/lib/profile.functions";
 import { parseQuickStart } from "@/lib/quick-start.functions";
 import { suggestRoutes } from "@/lib/routes.functions";
 import { useSession } from "@/hooks/useSession";
+import { trackStep } from "@/lib/funnel";
 
 // Atalhos pra quem ja sabe o que quer e nao quer responder pergunta por
 // pergunta -- ficam escondidos atras de um link opcional (ver
@@ -126,6 +127,8 @@ function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const submitted = useRef(false);
   const profileApplied = useRef(false);
+  // Registra "intake_iniciado" uma vez so por visita a esta tela.
+  const intakeStartTracked = useRef(false);
 
   const fetchProfile = useServerFn(getMyProfile);
   const parseQuickStartText = useServerFn(parseQuickStart);
@@ -223,6 +226,10 @@ function ChatPage() {
   function applyQuickStart(partial: Answers) {
     if (Object.keys(partial).length === 0) return;
     profileApplied.current = true;
+    if (!intakeStartTracked.current) {
+      intakeStartTracked.current = true;
+      trackStep("intake_iniciado", { meta: { modo: "atalho" } });
+    }
     const merged: Answers = { ...answers, ...partial };
     setAnswers(merged);
     setIndex(nextUnansweredIndex(merged));
@@ -271,6 +278,7 @@ function ChatPage() {
       }
 
       if (!session) {
+        trackStep("login_pedido");
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(finalAnswers));
         void navigate({ to: "/auth", search: { redirect: "/chat" } });
         return;
@@ -285,6 +293,10 @@ function ChatPage() {
             profile: finalAnswers as Record<string, string | string[]>,
             firstMessage: profileSummary(finalAnswers, profileQuery.data?.milesPrograms ?? []),
           },
+        });
+        trackStep("viagem_criada", {
+          tripId,
+          meta: { servico: String(finalAnswers["service_type"] ?? "") },
         });
         void navigate({ to: "/minhas-viagens/$tripId", params: { tripId } });
       } catch (error) {
@@ -314,6 +326,10 @@ function ChatPage() {
 
   function answer(value: string | string[]) {
     if (!question) return;
+    if (!intakeStartTracked.current) {
+      intakeStartTracked.current = true;
+      trackStep("intake_iniciado", { meta: { modo: "perguntas" } });
+    }
     const next: Answers = { ...answers, [question.id]: value };
     setAnswers(next);
     setTextValue("");
@@ -329,7 +345,10 @@ function ChatPage() {
     // repetir uma pergunta que ja foi respondida.
     const nextIndex = nextUnansweredIndex(next);
     setIndex(nextIndex);
-    if (nextIndex >= INTAKE_QUESTIONS.length) void finish(next);
+    if (nextIndex >= INTAKE_QUESTIONS.length) {
+      trackStep("intake_concluido", { meta: { servico: String(next["service_type"] ?? "") } });
+      void finish(next);
+    }
   }
 
   // Deixa corrigir uma resposta anterior sem precisar recomeçar o intake
