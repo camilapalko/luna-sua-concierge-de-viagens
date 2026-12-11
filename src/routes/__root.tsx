@@ -148,6 +148,7 @@ function RootShell({ children }: { children: ReactNode }) {
           content="6670479c-b77f-47d7-a064-34743710c941"
           {...({ value: "6670479c-b77f-47d7-a064-34743710c941" } as Record<string, string>)}
         />
+        <meta name="mitgo-verification" content="e3a338d6-930c-404b-b775-e0986239a0fe" />
         {SAFE_TP_SCRIPT ? <script async src={SAFE_TP_SCRIPT} /> : null}
       </head>
       <body>
