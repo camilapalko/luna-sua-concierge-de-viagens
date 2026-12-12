@@ -68,26 +68,22 @@ function wrapTravelpayouts(programId: string, targetUrl: string): string | null 
   return tp.toString();
 }
 
-/** Envelopa uma busca de hospedagem via Stay22 Allez (`booking` ou `roam`). */
-function wrapStay22(bookingUrl: URL, aid: string): string {
-  const provider = env("VITE_AFFILIATE_STAY22_PROVIDER") === "roam" ? "roam" : "booking";
+/** Envelopa um link específico em qualquer endpoint da Stay22 Allez (`booking`, `vrbo`, `getyourguide`, `viator`, `kayak`, `roam`). */
+function wrapStay22Link(
+  targetUrl: string,
+  aid: string,
+  provider: "booking" | "vrbo" | "getyourguide" | "viator" | "kayak" | "roam",
+  extraParams?: Record<string, string>,
+): string {
   const allez = new URL(`https://www.stay22.com/allez/${provider}`);
   allez.searchParams.set("aid", aid);
   allez.searchParams.set("campaign", "luna");
-
-  const ss = bookingUrl.searchParams.get("ss");
-  const checkin = bookingUrl.searchParams.get("checkin");
-  const checkout = bookingUrl.searchParams.get("checkout");
-
-  if (provider === "roam" && ss) {
-    allez.searchParams.set("address", ss);
-    if (checkin) allez.searchParams.set("checkin", checkin);
-    if (checkout) allez.searchParams.set("checkout", checkout);
-  } else {
-    if (checkin) allez.searchParams.set("checkin", checkin);
-    if (checkout) allez.searchParams.set("checkout", checkout);
-    allez.searchParams.set("link", bookingUrl.toString());
+  if (extraParams) {
+    for (const [k, v] of Object.entries(extraParams)) {
+      if (v) allez.searchParams.set(k, v);
+    }
   }
+  allez.searchParams.set("link", targetUrl);
   return allez.toString();
 }
 
@@ -116,20 +112,53 @@ export function decorateAffiliateUrl(rawUrl: string): string {
     return parsed.toString();
   }
 
-  // 1. Hospedagem: Booking.com -> Stay22 (Allez/Roam) ou AID direto do Booking
+  // 1a. Hospedagem: Booking.com -> Stay22 (Allez/Roam) ou AID direto do Booking
   if (matchesDomain(host, "booking.com")) {
     if (!parsed.searchParams.has("selected_currency")) {
       parsed.searchParams.set("selected_currency", "BRL");
     }
     const stay22Aid = env("VITE_AFFILIATE_STAY22_AID");
-    if (stay22Aid) return wrapStay22(parsed, stay22Aid);
+    if (stay22Aid) {
+      const provider = env("VITE_AFFILIATE_STAY22_PROVIDER") === "roam" ? "roam" : "booking";
+      const checkin = parsed.searchParams.get("checkin") ?? "";
+      const checkout = parsed.searchParams.get("checkout") ?? "";
+      const ss = parsed.searchParams.get("ss") ?? "";
+      return wrapStay22Link(parsed.toString(), stay22Aid, provider, {
+        ...(provider === "roam" && ss ? { address: ss } : {}),
+        ...(checkin ? { checkin } : {}),
+        ...(checkout ? { checkout } : {}),
+      });
+    }
 
     const bookingAid = env("VITE_AFFILIATE_BOOKING_AID");
     if (bookingAid) parsed.searchParams.set("aid", bookingAid);
     return parsed.toString();
   }
 
-  // 2a. GetYourGuide -> Travelpayouts ou Partner ID direto
+  // 1b. Casas e Apartamentos de Temporada (estilo Airbnb): Vrbo -> Stay22 Allez
+  if (matchesDomain(host, "vrbo.com")) {
+    const stay22Aid = env("VITE_AFFILIATE_STAY22_AID");
+    if (stay22Aid) {
+      const dest = parsed.searchParams.get("destination") ?? "";
+      const checkin = parsed.searchParams.get("d1") ?? "";
+      const checkout = parsed.searchParams.get("d2") ?? "";
+      return wrapStay22Link(parsed.toString(), stay22Aid, "vrbo", {
+        ...(dest ? { address: dest } : {}),
+        ...(checkin ? { checkin } : {}),
+        ...(checkout ? { checkout } : {}),
+      });
+    }
+    return parsed.toString();
+  }
+
+  // 1c. Kayak (Voos e Carros Alugados monetizados na hora via Stay22 Allez)
+  if (matchesDomain(host, "kayak.com.br") || matchesDomain(host, "kayak.com")) {
+    const stay22Aid = env("VITE_AFFILIATE_STAY22_AID");
+    if (stay22Aid) return wrapStay22Link(parsed.toString(), stay22Aid, "kayak");
+    return parsed.toString();
+  }
+
+  // 2a. GetYourGuide -> Travelpayouts, Partner ID direto, ou Stay22 Allez (ativo sem mínimo de tráfego)
   if (matchesDomain(host, "getyourguide.com")) {
     if (parsed.pathname === "/s/" || parsed.pathname === "/s") {
       parsed.pathname = "/pt-br/s/";
@@ -145,11 +174,15 @@ export function decorateAffiliateUrl(rawUrl: string): string {
       parsed.searchParams.set("partner_id", partnerId);
       parsed.searchParams.set("utm_medium", "online_publisher");
       parsed.searchParams.set("cmp", "luna");
+      return parsed.toString();
     }
+
+    const stay22Aid = env("VITE_AFFILIATE_STAY22_AID");
+    if (stay22Aid) return wrapStay22Link(parsed.toString(), stay22Aid, "getyourguide");
     return parsed.toString();
   }
 
-  // 2b. Viator -> Travelpayouts ou PID direto
+  // 2b. Viator -> Travelpayouts, PID direto, ou Stay22 Allez (ativo sem mínimo de tráfego)
   if (matchesDomain(host, "viator.com")) {
     if (parsed.hostname === "www.viator.com" && !parsed.pathname.startsWith("/pt-BR")) {
       parsed.pathname = `/pt-BR${parsed.pathname.startsWith("/") ? "" : "/"}${parsed.pathname}`;
@@ -162,7 +195,11 @@ export function decorateAffiliateUrl(rawUrl: string): string {
       parsed.searchParams.set("pid", pid);
       if (!parsed.searchParams.has("mcid")) parsed.searchParams.set("mcid", "42383");
       parsed.searchParams.set("medium", "link");
+      return parsed.toString();
     }
+
+    const stay22Aid = env("VITE_AFFILIATE_STAY22_AID");
+    if (stay22Aid) return wrapStay22Link(parsed.toString(), stay22Aid, "viator");
     return parsed.toString();
   }
 
@@ -270,6 +307,44 @@ export function decorateAffiliateUrl(rawUrl: string): string {
   if (matchesDomain(host, "civitatis.com")) {
     const civAid = env("VITE_AFFILIATE_CIVITATIS_AID");
     if (civAid) parsed.searchParams.set("aid", civAid);
+    return parsed.toString();
+  }
+
+  // 13. Passagens Promo / Vai de Promo (mesma rede Parceiros Promo da Seguros Promo)
+  if (matchesDomain(host, "passagenspromo.com.br") || matchesDomain(host, "vaidepromo.com.br")) {
+    const ppCode =
+      env("VITE_AFFILIATE_PASSAGENSPROMO_CODE") || env("VITE_AFFILIATE_SEGUROSPROMO_CODE");
+    if (ppCode) {
+      parsed.searchParams.set("p", ppCode);
+      parsed.searchParams.set("utm_medium", "afiliado");
+      parsed.searchParams.set("utm_source", "luna");
+    }
+    return parsed.toString();
+  }
+
+  // 14. Omio (Trens e Ônibus na Europa / América do Norte — via Travelpayouts)
+  if (matchesDomain(host, "omio.com.br") || matchesDomain(host, "omio.com")) {
+    const tpWrapped = wrapTravelpayouts(env("VITE_TP_PROGRAM_OMIO"), parsed.toString());
+    if (tpWrapped) return tpWrapped;
+    return parsed.toString();
+  }
+
+  // 15. Tiqets (Ingressos de museus e atrações — via Travelpayouts)
+  if (matchesDomain(host, "tiqets.com")) {
+    const tpWrapped = wrapTravelpayouts(env("VITE_TP_PROGRAM_TIQETS"), parsed.toString());
+    if (tpWrapped) return tpWrapped;
+    return parsed.toString();
+  }
+
+  // 16. Câmbio e Conta Global: Wise e Nomad
+  if (matchesDomain(host, "wise.com")) {
+    const wiseUrl = env("VITE_AFFILIATE_WISE_URL");
+    if (wiseUrl && /^https:\/\//i.test(wiseUrl)) return wiseUrl;
+    return parsed.toString();
+  }
+  if (matchesDomain(host, "nomadglobal.com")) {
+    const nomadUrl = env("VITE_AFFILIATE_NOMAD_URL");
+    if (nomadUrl && /^https:\/\//i.test(nomadUrl)) return nomadUrl;
     return parsed.toString();
   }
 

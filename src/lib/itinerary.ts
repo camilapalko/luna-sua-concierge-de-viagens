@@ -26,6 +26,7 @@ export type Itinerary = {
   linksPasseios: string;
   linksSeguro: string;
   linksChip: string;
+  linksCambio: string;
   linksTransfer: string;
   checklist: string[];
   essencial: string;
@@ -193,11 +194,12 @@ export function parseItinerary(content: string): Itinerary {
     restaurantes: pick(sections, ["restaurante"]),
     links: pick(sections, ["links"]),
     linksVoos: pick(linkGroups, ["voo"]),
-    linksTransporte: pickAll(linkGroups, ["voo", "onibus", "carro"]),
+    linksTransporte: pickAll(linkGroups, ["voo", "onibus", "trem", "carro"]),
     linksHospedagem: pick(linkGroups, ["hosped"]),
     linksPasseios: pick(linkGroups, ["passeio"]),
     linksSeguro: pick(linkGroups, ["seguro"]),
     linksChip: pick(linkGroups, ["chip", "internet", "esim"]),
+    linksCambio: pick(linkGroups, ["cambio", "conta global", "moeda"]),
     linksTransfer: pick(linkGroups, ["transfer"]),
     checklist: parseChecklist(pick(sections, ["checklist"])),
     essencial: pick(sections, ["essencial"]),
@@ -223,6 +225,16 @@ const ALLOWED_LINK_DOMAINS = [
   "rentcars.com.br",
   "discovercars.com",
   "booking.com",
+  "vrbo.com",
+  "kayak.com",
+  "kayak.com.br",
+  "passagenspromo.com.br",
+  "vaidepromo.com.br",
+  "omio.com",
+  "omio.com.br",
+  "tiqets.com",
+  "wise.com",
+  "nomadglobal.com",
   "getyourguide.com",
   "viator.com",
   "seguroviagem.srv.br",
@@ -233,9 +245,11 @@ const ALLOWED_LINK_DOMAINS = [
   // Redirecionadores oficiais dos programas de afiliados da Luna
   "stay22.com",
   "tp.media",
+  "tpx.lt",
   "admitad.com",
   "pxf.io",
   "sjv.io",
+  "prf.hn",
   "awin1.com",
 ];
 

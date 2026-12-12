@@ -173,6 +173,7 @@ export async function downloadItineraryPdf(itinerary: Itinerary, destination: st
       ["Passeios", itinerary.linksPasseios],
       ["Seguro viagem", itinerary.linksSeguro],
       ["Chip e internet", itinerary.linksChip],
+      ["Câmbio e conta global", itinerary.linksCambio],
       ["Transfer", itinerary.linksTransfer],
     ] as Array<[string, string]>
   ).filter(([, body]) => body.trim().length > 0);

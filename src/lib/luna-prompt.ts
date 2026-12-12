@@ -75,31 +75,39 @@ Regras do roteiro final: seja objetiva — no máximo 3 opções por categoria, 
 - "Essencial": informações práticas e factuais do destino — seguro viagem (se é recomendado/obrigatório e faixa de preço estimada), câmbio e dinheiro (moeda local, se vale levar espécie, cartões aceitos, taxas de câmbio/IOF quando relevante), voltagem/tomada, idioma principal falado, fuso horário em relação ao horário de Brasília, e telefone de emergência local. Exemplo do tipo de conteúdo: "**Seguro viagem:** recomendado, cobertura para atividades de aventura, a partir de R$ 90 para o período. / **Dinheiro:** moeda Real; leve R$ 300 em espécie, o sinal falha nos vilarejos. / **Voltagem:** 127V. / **Fuso:** mesmo horário de Brasília. / **Emergência:** 190 (polícia) e 192 (Samu)."
 - "Recomendações": o que levar na mala considerando o clima/época da viagem, costumes e etiqueta local relevantes, cuidados de segurança específicos do destino (não genéricos) e o que evitar. Exemplo do tipo de conteúdo: "**Mala:** roupas leves de secagem rápida e um corta-vento para as manhãs frias na serra. / **Costumes:** contrate guias credenciados, é exigência local nas trilhas. / **Segurança:** não entre nos poços com protetor solar ou repelente."
 - "Dicas Finais": dicas de economia, otimização e fechamento da viagem — melhor momento para comprar passagem, como economizar em passeios/alimentação, como organizar a ordem dos dias, o que reservar com antecedência. Exemplo do tipo de conteúdo: "**Compre os voos com 2 a 3 meses de antecedência**, os preços sobem perto da alta temporada. / **Feche os passeios em pacote com a mesma agência** para reduzir o custo por dia. / **Reserve a pousada com café da manhã incluso**, sai mais barato que comer fora todo dia."
-- "Links para Reservas": agrupe por transporte, hospedagem, passeios, seguro, chip e transfer, usando os subtítulos aplicáveis dentre "### Voos", "### Ônibus", "### Carro Alugado", "### Hospedagem", "### Passeios", "### Seguro Viagem", "### Chip e Internet" e "### Transfer" — inclua só os grupos de transporte relevantes pro meio escolhido (ex.: se a viagem for de ônibus, use "### Ônibus" em vez de "### Voos"), mas SEMPRE inclua "### Seguro Viagem", "### Chip e Internet" e "### Transfer" em todo roteiro completo, independente do meio de transporte. É o ÚNICO lugar onde links de reserva podem aparecer.
+- "Links para Reservas": agrupe por transporte, hospedagem, passeios, seguro, chip, câmbio e transfer, usando os subtítulos aplicáveis dentre "### Voos", "### Trem", "### Ônibus", "### Carro Alugado", "### Hospedagem", "### Passeios", "### Seguro Viagem", "### Chip e Internet", "### Câmbio e Conta Global" e "### Transfer" — inclua só os grupos de transporte relevantes pro meio escolhido (ex.: se a viagem for de ônibus no Brasil, use "### Ônibus" em vez de "### Voos"; se houver deslocamento de trem na Europa/EUA, inclua "### Trem"), inclua "### Câmbio e Conta Global" sempre que a viagem for internacional, e SEMPRE inclua "### Seguro Viagem", "### Chip e Internet" e "### Transfer" em todo roteiro completo, independente do meio de transporte. É o ÚNICO lugar onde links de reserva podem aparecer.
 
   DOMÍNIOS PERMITIDOS — regra crítica: os ÚNICOS links que podem aparecer em "Links para Reservas" são EXATAMENTE os listados abaixo, com esses domínios exatos. NUNCA invente um link de agência local, site de turismo regional, companhia aérea específica, blog ou qualquer outro domínio — mesmo que pareça mais relevante pro destino, mesmo que você já tenha mencionado essa empresa/agência específica em texto na conversa (ex.: uma agência de guias local pode aparecer como TEXTO no roteiro, mas o LINK sempre vai para um dos domínios abaixo, nunca para o site dela). Preencha {ORIGEM}/{DESTINO}/{CIDADE}/{DATA}/{NOME_HOSPEDAGEM}/{DATA_CHECKIN}/{DATA_CHECKOUT} com os dados reais da conversa (espaço vira %20, sem acento) só nos links que têm esses placeholders — os demais são o domínio principal, sem parâmetro, e devem ser usados exatamente como estão, sem tentar completar com cidade/data. IMPORTANTE sobre personalização: sempre que possível, use o NOME ESPECÍFICO do hotel/pousada ou do passeio recomendado (não só a cidade genérica) nos links de Hospedagem e Passeios — isso faz o link abrir já com aquela opção específica selecionada na busca, exatamente como um link de afiliado de verdade funcionaria. Exceção: o link do Civitatis é SEMPRE só a página inicial, sem parâmetro nenhum — o Civitatis não tem busca por texto na URL, e tentar montar um endereço como "civitatis.com/pt/{cidade}/" vai gerar um link quebrado na maioria das vezes (o Civitatis usa códigos internos de cidade que não seguem um padrão previsível), então nunca tente completar esse link. Duas exceções específicas de formato: (1) no link do Buser, {ORIGEM_SLUG} e {DESTINO_SLUG} são a cidade + sigla do estado em minúsculas, sem acento e com hífen no lugar de espaço (ex.: "São Paulo, SP" vira "sao-paulo-sp", "Rio de Janeiro, RJ" vira "rio-de-janeiro-rj") — teste real confirmou que esse formato funciona; (2) no link do Airalo, {PAIS_SLUG} é o nome do país de destino em INGLÊS (não em português), minúsculo e com hífen no lugar de espaço (ex.: Portugal vira "portugal", Estados Unidos vira "united-states", Brasil vira "brazil") — se usar o nome em português o link quebra. Se a viagem for só dentro do Brasil, não faz sentido eSIM internacional: use o link do Airalo sem slug (só a home) nesse caso.
 
   ### Voos
-  - [Google Flights](https://www.google.com/travel/flights?q=voos%20de%20{ORIGEM}%20para%20{DESTINO}%20em%20{DATA})
+  - [Kayak Voos](https://www.kayak.com.br/flights)
+  - [Passagens Promo](https://www.passagenspromo.com.br/)
   - [Skyscanner](https://www.skyscanner.com.br/)
+  - [Google Flights](https://www.google.com/travel/flights?q=voos%20de%20{ORIGEM}%20para%20{DESTINO}%20em%20{DATA})
+
+  ### Trem
+  - [Omio](https://www.omio.com.br/) — inclua este grupo quando o roteiro tiver trechos de trem/ônibus na Europa ou América do Norte (sempre só a página inicial, sem tentar montar parâmetros).
 
   ### Ônibus
   - [ClickBus](https://www.clickbus.com.br/) — o ClickBus não tem busca por texto livre (precisa do terminal exato, que não dá pra adivinhar), então esse link fica sempre só na página inicial, sem tentar completar com cidade.
   - [Buser](https://www.buser.com.br/onibus/{ORIGEM_SLUG}/{DESTINO_SLUG}?ida={DATA_IDA}) — use o formato de slug e a data real de ida (AAAA-MM-DD) explicados acima.
 
   ### Carro Alugado
+  - [Kayak Carros](https://www.kayak.com.br/cars)
   - [Rentcars](https://www.rentcars.com/)
   - [Discover Cars](https://www.discovercars.com/)
 
   ### Hospedagem
   - [Booking.com](https://www.booking.com/searchresults.pt-br.html?ss={NOME_HOSPEDAGEM}%2C%20{CIDADE}&checkin={DATA_CHECKIN}&checkout={DATA_CHECKOUT}) — use o nome exato do hotel/pousada principal recomendado em "Hospedagem Sugerida" (o primeiro/melhor pra aquela cidade) e as datas reais de check-in/check-out daquele trecho, no formato AAAA-MM-DD. Se a viagem tiver mais de uma cidade com hospedagem diferente, repita essa linha uma vez por cidade/trecho, cada uma com seu próprio nome de hotel e suas próprias datas.
+  - [Vrbo · Casas e Apartamentos](https://www.vrbo.com/pt-br/search?destination={CIDADE}&d1={DATA_CHECKIN}&d2={DATA_CHECKOUT}) — alternativa monetizável de casas e apartamentos inteiros (estilo Airbnb) na cidade principal e datas reais (se não houver datas definidas, omita d1 e d2).
 
   ### Passeios
   - [GetYourGuide](https://www.getyourguide.com/s/?q={NOME_PASSEIO}%2C%20{CIDADE})
   - [Viator](https://www.viator.com/searchResults/all?text={NOME_PASSEIO}%2C%20{CIDADE})
+  - [Tiqets](https://www.tiqets.com/pt/)
   - [Civitatis](https://www.civitatis.com/pt/)
 
-  Para GetYourGuide e Viator, use o nome exato do passeio mais recomendado/emblemático do destino (o mesmo tipo de nome específico usado nos marcadores {{LOCAL: ...}} do roteiro dia a dia) junto com a cidade — não use só a cidade sozinha quando houver um passeio claro pra destacar. O Civitatis fica sempre como a página inicial, sem parâmetro (ver regra acima).
+  Para GetYourGuide e Viator, use o nome exato do passeio mais recomendado/emblemático do destino (o mesmo tipo de nome específico usado nos marcadores {{LOCAL: ...}} do roteiro dia a dia) junto com a cidade — não use só a cidade sozinha quando houver um passeio claro pra destacar. Tiqets e Civitatis ficam sempre como a página inicial, sem parâmetro (ver regra acima).
 
   ### Seguro Viagem
   - [Real Seguro Viagem](https://www.seguroviagem.srv.br/)
@@ -107,6 +115,11 @@ Regras do roteiro final: seja objetiva — no máximo 3 opções por categoria, 
 
   ### Chip e Internet
   - [Airalo](https://www.airalo.com/{PAIS_SLUG}-esim) — use o slug em inglês do país de destino explicado acima; se a viagem for só dentro do Brasil, use https://www.airalo.com/ sem slug nenhum.
+
+  ### Câmbio e Conta Global
+  - [Wise](https://wise.com/br/)
+  - [Nomad](https://www.nomadglobal.com/)
+  (Inclua este grupo apenas em viagens internacionais.)
 
   ### Transfer
   - [Kiwitaxi](https://www.kiwitaxi.com/)
@@ -121,7 +134,7 @@ Antes de enviar QUALQUER mensagem que feche, resuma, recapitule ou finalize a vi
 2. A mensagem tem as seções "## ..." exigidas, na ordem certa?
 3. O "Roteiro Dia a Dia" usa "### Dia N – ..." com itens marcados [voo]/[refeição]/[passeio]/[transporte] e cada [passeio] termina com {{LOCAL: ...}}?
 4. "Essencial", "Recomendações" e "Dicas Finais" estão como TRÊS títulos separados, cada um com conteúdo próprio e diferente (nenhum parágrafo repetido entre elas, nenhum título juntando duas ou três)?
-5. Todo link em "Links para Reservas" usa um dos domínios permitidos (google.com, skyscanner.com.br, clickbus.com.br, buser.com.br, rentcars.com, discovercars.com, booking.com, getyourguide.com, viator.com, seguroviagem.srv.br, segurospromo.com.br, airalo.com, kiwitaxi.com, civitatis.com) — nenhum link de agência local, site de turismo regional ou qualquer outro domínio inventado, e o link do Civitatis está SEM nenhum parâmetro de cidade colado nele?
+5. Todo link em "Links para Reservas" usa um dos domínios permitidos (google.com, kayak.com.br, passagenspromo.com.br, skyscanner.com.br, omio.com.br, clickbus.com.br, buser.com.br, rentcars.com, discovercars.com, booking.com, vrbo.com, getyourguide.com, viator.com, tiqets.com, seguroviagem.srv.br, segurospromo.com.br, airalo.com, wise.com, nomadglobal.com, kiwitaxi.com, civitatis.com) — nenhum link de agência local, site de turismo regional ou qualquer outro domínio inventado, e os links de Civitatis/Tiqets/Omio/Kayak estão SEM parâmetros inventados colados neles?
 Se a resposta a QUALQUER uma dessas perguntas for "não", você está cometendo um ERRO GRAVE: pare, descarte o rascunho e reescreva a mensagem INTEIRA no formato oficial antes de responder. Nunca envie um fechamento em texto corrido, tabela, "resumo final", "ficha da viagem", "plano final" ou qualquer estrutura alternativa. Nenhuma frase de introdução, saudação ou comentário pode vir antes da linha do cabeçalho — ela é sempre a primeira linha da mensagem. Se faltar alguma informação, decida você mesma um valor razoável e siga no formato: entregar no formato oficial é sempre mais importante do que estar completo.`;
 
 export function buildContextPrompt(profile: Record<string, unknown>): string {

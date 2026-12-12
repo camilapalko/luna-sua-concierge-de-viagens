@@ -458,7 +458,7 @@ export function ItineraryView({
             <TabsTrigger value="hospedagem">Hospedagem</TabsTrigger>
             <TabsTrigger value="passeios">Passeios</TabsTrigger>
             <TabsTrigger value="seguro">Seguro</TabsTrigger>
-            <TabsTrigger value="chip-transfer">Chip e Transfer</TabsTrigger>
+            <TabsTrigger value="chip-transfer">Chip, Câmbio e Transfer</TabsTrigger>
             <TabsTrigger value="documentos">Documentos</TabsTrigger>
             <TabsTrigger value="checklist">Checklist</TabsTrigger>
             <TabsTrigger value="essencial">Essencial</TabsTrigger>
@@ -477,6 +477,9 @@ export function ItineraryView({
           </TabsContent>
           <TabsContent value="chip-transfer" className="pt-5 space-y-5">
             <LinkCards body={itinerary.linksChip} empty="Sem links de chip/internet." />
+            {itinerary.linksCambio && (
+              <LinkCards body={itinerary.linksCambio} empty="Sem links de câmbio." />
+            )}
             <LinkCards body={itinerary.linksTransfer} empty="Sem links de transfer." />
           </TabsContent>
           <TabsContent value="documentos" className="pt-5">
