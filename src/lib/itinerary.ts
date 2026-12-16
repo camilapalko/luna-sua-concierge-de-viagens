@@ -240,6 +240,8 @@ const ALLOWED_LINK_DOMAINS = [
   "seguroviagem.srv.br",
   "segurospromo.com.br",
   "airalo.com",
+  "holafly.com",
+  "airhelp.com",
   "kiwitaxi.com",
   "civitatis.com",
   // Redirecionadores oficiais dos programas de afiliados da Luna

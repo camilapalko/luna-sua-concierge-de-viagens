@@ -84,6 +84,7 @@ Regras do roteiro final: seja objetiva — no máximo 3 opções por categoria, 
   - [Passagens Promo](https://www.passagenspromo.com.br/)
   - [Skyscanner](https://www.skyscanner.com.br/)
   - [Google Flights](https://www.google.com/travel/flights?q=voos%20de%20{ORIGEM}%20para%20{DESTINO}%20em%20{DATA})
+  - [AirHelp · Direitos em voo atrasado/cancelado](https://www.airhelp.com/pt-br/)
 
   ### Trem
   - [Omio](https://www.omio.com.br/) — inclua este grupo quando o roteiro tiver trechos de trem/ônibus na Europa ou América do Norte (sempre só a página inicial, sem tentar montar parâmetros).
@@ -115,6 +116,7 @@ Regras do roteiro final: seja objetiva — no máximo 3 opções por categoria, 
 
   ### Chip e Internet
   - [Airalo](https://www.airalo.com/{PAIS_SLUG}-esim) — use o slug em inglês do país de destino explicado acima; se a viagem for só dentro do Brasil, use https://www.airalo.com/ sem slug nenhum.
+  - [Holafly · eSIM Dados Ilimitados](https://esim.holafly.com/pt/) — sempre só essa página inicial em português, sem completar com país.
 
   ### Câmbio e Conta Global
   - [Wise](https://wise.com/br/)
@@ -134,7 +136,7 @@ Antes de enviar QUALQUER mensagem que feche, resuma, recapitule ou finalize a vi
 2. A mensagem tem as seções "## ..." exigidas, na ordem certa?
 3. O "Roteiro Dia a Dia" usa "### Dia N – ..." com itens marcados [voo]/[refeição]/[passeio]/[transporte] e cada [passeio] termina com {{LOCAL: ...}}?
 4. "Essencial", "Recomendações" e "Dicas Finais" estão como TRÊS títulos separados, cada um com conteúdo próprio e diferente (nenhum parágrafo repetido entre elas, nenhum título juntando duas ou três)?
-5. Todo link em "Links para Reservas" usa um dos domínios permitidos (google.com, kayak.com.br, passagenspromo.com.br, skyscanner.com.br, omio.com.br, clickbus.com.br, buser.com.br, rentcars.com, discovercars.com, booking.com, vrbo.com, getyourguide.com, viator.com, tiqets.com, seguroviagem.srv.br, segurospromo.com.br, airalo.com, wise.com, nomadglobal.com, kiwitaxi.com, civitatis.com) — nenhum link de agência local, site de turismo regional ou qualquer outro domínio inventado, e os links de Civitatis/Tiqets/Omio/Kayak estão SEM parâmetros inventados colados neles?
+5. Todo link em "Links para Reservas" usa um dos domínios permitidos (google.com, kayak.com.br, passagenspromo.com.br, skyscanner.com.br, airhelp.com, omio.com.br, clickbus.com.br, buser.com.br, rentcars.com, discovercars.com, booking.com, vrbo.com, getyourguide.com, viator.com, tiqets.com, seguroviagem.srv.br, segurospromo.com.br, airalo.com, holafly.com, wise.com, nomadglobal.com, kiwitaxi.com, civitatis.com) — nenhum link de agência local, site de turismo regional ou qualquer outro domínio inventado, e os links de Civitatis/Tiqets/Omio/Kayak/Holafly/AirHelp estão SEM parâmetros inventados colados neles?
 Se a resposta a QUALQUER uma dessas perguntas for "não", você está cometendo um ERRO GRAVE: pare, descarte o rascunho e reescreva a mensagem INTEIRA no formato oficial antes de responder. Nunca envie um fechamento em texto corrido, tabela, "resumo final", "ficha da viagem", "plano final" ou qualquer estrutura alternativa. Nenhuma frase de introdução, saudação ou comentário pode vir antes da linha do cabeçalho — ela é sempre a primeira linha da mensagem. Se faltar alguma informação, decida você mesma um valor razoável e siga no formato: entregar no formato oficial é sempre mais importante do que estar completo.`;
 
 export function buildContextPrompt(profile: Record<string, unknown>): string {

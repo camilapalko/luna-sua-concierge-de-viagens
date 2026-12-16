@@ -348,6 +348,22 @@ export function decorateAffiliateUrl(rawUrl: string): string {
     return parsed.toString();
   }
 
+  // 17. AirHelp (Indenização por voo atrasado/cancelado — link pronto Travelpayouts)
+  if (matchesDomain(host, "airhelp.com")) {
+    const airhelpUrl = env("VITE_AFFILIATE_AIRHELP_URL");
+    if (airhelpUrl && /^https:\/\//i.test(airhelpUrl)) return airhelpUrl;
+    return parsed.toString();
+  }
+
+  // 18. Holafly (eSIM com dados ilimitados — via Impact ou URL direta)
+  if (matchesDomain(host, "holafly.com")) {
+    const holaflyImpact = env("VITE_AFFILIATE_HOLAFLY_IMPACT_BASE");
+    if (holaflyImpact) return wrapImpact(holaflyImpact, parsed.toString());
+    const holaflyUrl = env("VITE_AFFILIATE_HOLAFLY_URL");
+    if (holaflyUrl && /^https:\/\//i.test(holaflyUrl)) return holaflyUrl;
+    return parsed.toString();
+  }
+
   return parsed.toString();
 }
 
