@@ -53,7 +53,7 @@ function Privacidade() {
       <section>
         <h2>Com quem compartilhamos</h2>
         <ul>
-          <li>Provedor de banco de dados e autenticação (Supabase, por meio do Lovable Cloud).</li>
+          <li>Provedor de banco de dados e autenticação (Supabase) e hospedagem (Cloudflare).</li>
           <li>
             Google (modelo de inteligência artificial Gemini, Google Places e Google Maps): o texto
             da conversa e os nomes de lugares são enviados para gerar respostas, fotos e mapas.

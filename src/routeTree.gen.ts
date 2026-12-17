@@ -17,6 +17,7 @@ import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as MinhasViagensIndexRouteImport } from './routes/minhas-viagens/index'
 import { Route as MinhasViagensTripIdRouteImport } from './routes/minhas-viagens/$tripId'
 import { Route as RoteiroTokenRouteImport } from './routes/roteiro/$token'
@@ -61,6 +62,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MinhasViagensIndexRoute = MinhasViagensIndexRouteImport.update({
   id: '/minhas-viagens/',
   path: '/minhas-viagens/',
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
   '/minhas-viagens/': typeof MinhasViagensIndexRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
   '/minhas-viagens': typeof MinhasViagensIndexRoute
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/health': typeof ApiHealthRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
   '/minhas-viagens/': typeof MinhasViagensIndexRoute
@@ -128,6 +137,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/termos'
     | '/api/chat'
+    | '/api/health'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
     | '/minhas-viagens/'
@@ -141,6 +151,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/termos'
     | '/api/chat'
+    | '/api/health'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
     | '/minhas-viagens'
@@ -154,6 +165,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/termos'
     | '/api/chat'
+    | '/api/health'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
     | '/minhas-viagens/'
@@ -168,6 +180,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermosRoute: typeof TermosRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   MinhasViagensTripIdRoute: typeof MinhasViagensTripIdRoute
   RoteiroTokenRoute: typeof RoteiroTokenRoute
   MinhasViagensIndexRoute: typeof MinhasViagensIndexRoute
@@ -231,6 +244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/minhas-viagens/': {
       id: '/minhas-viagens/'
       path: '/minhas-viagens'
@@ -264,6 +284,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   TermosRoute: TermosRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiHealthRoute: ApiHealthRoute,
   MinhasViagensTripIdRoute: MinhasViagensTripIdRoute,
   RoteiroTokenRoute: RoteiroTokenRoute,
   MinhasViagensIndexRoute: MinhasViagensIndexRoute,

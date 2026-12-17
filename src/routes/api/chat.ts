@@ -33,8 +33,14 @@ export const Route = createFileRoute("/api/chat")({
         const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
         if (!token) return json({ error: "Faça login para conversar com a Luna." }, 401);
 
-        const supabaseUrl = process.env["SUPABASE_URL"];
-        const supabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+        const supabaseUrl =
+          process.env["SUPABASE_URL"] ||
+          process.env["VITE_SUPABASE_URL"] ||
+          (import.meta.env["VITE_SUPABASE_URL"] as string | undefined);
+        const supabaseKey =
+          process.env["SUPABASE_PUBLISHABLE_KEY"] ||
+          process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+          (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined);
         const aiKey = process.env["GEMINI_API_KEY"];
         if (!supabaseUrl || !supabaseKey) return json({ error: "Backend indisponível." }, 500);
         if (!aiKey) return json({ error: "Serviço de IA indisponível." }, 500);
