@@ -63,6 +63,10 @@ export default defineConfig(({ command, mode }) => {
                 deployConfig: true,
                 wrangler: {
                   name: "luna-concierge",
+                  vars: {
+                    SUPABASE_URL: "https://kcbefkcbpwfjibterhzu.supabase.co",
+                    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_v2ZxFBR9UbpmU1LDerAWwA_jl2vc-ie",
+                  },
                   triggers: {
                     // Ping leve a cada 3 dias (12h UTC) para manter o Supabase Free ativo
                     crons: ["0 12 */3 * *"],
