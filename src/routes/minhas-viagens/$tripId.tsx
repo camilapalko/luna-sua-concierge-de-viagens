@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +49,8 @@ function TripPage() {
   const saveEdit = useServerFn(saveItineraryEdit);
   const queryClient = useQueryClient();
   const [liveMessages, setLiveMessages] = useState<Array<Pick<MessageRow, "role" | "content">>>([]);
+  const [activeTab, setActiveTab] = useState<"chat" | "viagem">("chat");
+  const initialTabSelected = useRef(false);
   const syncedStatus = useRef(false);
 
   useEffect(() => {
@@ -81,6 +83,16 @@ function TripPage() {
     );
     return findLatestItinerary([...base, ...extra]);
   }, [liveMessages, data]);
+
+  // Ao abrir uma viagem que já está finalizada (ou já possui roteiro salvo),
+  // mostra direto a aba "Viagem" com mapa, PDF, agenda e reservas prontas.
+  useEffect(() => {
+    if (initialTabSelected.current || !data) return;
+    initialTabSelected.current = true;
+    const hasSavedItinerary =
+      data.trip.status === "finalizada" || Boolean(findLatestItinerary(data.messages));
+    setActiveTab(hasSavedItinerary ? "viagem" : "chat");
+  }, [data]);
 
   // Autocorreção: normalmente o status vira "finalizada" no momento em que o
   // chat recebe a resposta com o roteiro (ver TripChat.tsx). Mas se por
@@ -141,13 +153,18 @@ function TripPage() {
           </div>
         </div>
 
-        <Tabs defaultValue="chat" className="flex flex-1 flex-col">
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val === "viagem" ? "viagem" : "chat")}
+          className="flex flex-1 flex-col"
+        >
           <TabsList className="w-full max-w-xs">
             <TabsTrigger value="chat" className="flex-1">
               Chat
             </TabsTrigger>
-            <TabsTrigger value="viagem" className="flex-1">
+            <TabsTrigger value="viagem" className="flex-1 gap-1.5">
               Viagem
+              {itinerary && <CheckCircle2 className="size-3.5 text-primary" />}
             </TabsTrigger>
           </TabsList>
 
@@ -157,6 +174,7 @@ function TripPage() {
                 trip={data.trip}
                 initialMessages={data.messages}
                 onMessagesChange={setLiveMessages}
+                onOpenItinerary={() => setActiveTab("viagem")}
               />
             </div>
           </TabsContent>
@@ -173,6 +191,8 @@ function TripPage() {
                 <ItineraryView
                   itinerary={itinerary}
                   destination={data.trip.destination}
+                  rawDates={data.trip.profile?.["dates"]}
+                  storageKey={data.trip.id}
                   onEditDays={async (content) => {
                     await saveEdit({ data: { tripId: data.trip.id, content } });
                     await queryClient.invalidateQueries({ queryKey: ["trip", tripId] });

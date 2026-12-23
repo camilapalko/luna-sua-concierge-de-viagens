@@ -46,6 +46,8 @@ const ACCOMMODATION_OPTIONS = [
   "Pousada boutique",
   "Hostel",
 ];
+const PACE_OPTIONS = ["Relaxado", "Moderado", "Intenso"];
+const STYLE_OPTIONS = ["Econômico", "Moderado", "Luxo", "Flexível"];
 
 function ChipGroup({
   options,
@@ -272,7 +274,38 @@ function PerfilPage() {
             </div>
           </section>
 
-          <Button className="rounded-xl" disabled={saving} onClick={() => void handleSave()}>
+          <section className="card-luna p-6">
+            <h2 className="font-display text-lg font-medium">Ritmo e estilo de viagem</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Define a quantidade de atividades por dia e o padrão inicial das sugestões.
+            </p>
+            <div className="mt-4 space-y-4">
+              <div>
+                <p className="mb-2 text-xs text-muted-foreground">Ritmo do dia a dia</p>
+                <ChipGroup
+                  options={PACE_OPTIONS}
+                  selected={
+                    typeof defaults["travel_pace"] === "string" ? [defaults["travel_pace"]] : []
+                  }
+                  onPick={(value) => setSingle("travel_pace", value)}
+                />
+              </div>
+              <div>
+                <p className="mb-2 text-xs text-muted-foreground">Estilo de viagem</p>
+                <ChipGroup
+                  options={STYLE_OPTIONS}
+                  selected={typeof defaults["budget"] === "string" ? [defaults["budget"]] : []}
+                  onPick={(value) => setSingle("budget", value)}
+                />
+              </div>
+            </div>
+          </section>
+
+          <Button
+            className="min-h-11 rounded-xl px-6"
+            disabled={saving}
+            onClick={() => void handleSave()}
+          >
             {saving && <Loader2 className="mr-1.5 size-4 animate-spin" />}
             Salvar perfil
           </Button>

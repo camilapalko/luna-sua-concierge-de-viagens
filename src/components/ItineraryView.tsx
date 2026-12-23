@@ -11,6 +11,7 @@ import {
   Lightbulb,
   Luggage,
   Download,
+  CalendarPlus,
   Loader2,
   Pencil,
   ArrowUp,
@@ -29,6 +30,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { TripMap } from "@/components/TripMap";
 import { downloadItineraryPdf } from "@/lib/itinerary-pdf";
+import { downloadItineraryIcs } from "@/lib/itinerary-ics";
 import { toast } from "sonner";
 import {
   extractImageNames,
@@ -69,13 +71,58 @@ function DownloadPdfButton({
   }
 
   return (
-    <Button variant="secondary" size="sm" onClick={handleDownload} disabled={generating}>
+    <Button
+      variant="secondary"
+      size="sm"
+      className="rounded-xl"
+      onClick={handleDownload}
+      disabled={generating}
+    >
       {generating ? (
         <Loader2 className="mr-1.5 size-3.5 animate-spin" />
       ) : (
         <Download className="mr-1.5 size-3.5" />
       )}
       {generating ? "Gerando PDF..." : "Baixar PDF"}
+    </Button>
+  );
+}
+
+function DownloadCalendarButton({
+  itinerary,
+  destination,
+  rawDates,
+}: {
+  itinerary: Itinerary;
+  destination: string;
+  rawDates?: unknown;
+}) {
+  if (itinerary.dias.length === 0) return null;
+
+  function handleExport() {
+    try {
+      const { usedFallbackDate } = downloadItineraryIcs(itinerary, destination, rawDates);
+      if (usedFallbackDate) {
+        toast.success(
+          "Arquivo da agenda baixado! Como as datas ainda estão em aberto, agendamos a partir da próxima segunda-feira.",
+        );
+      } else {
+        toast.success("Arquivo baixado! Abra para importar no Google Agenda ou Apple Calendar.");
+      }
+    } catch {
+      toast.error("Não consegui gerar o arquivo da agenda agora.");
+    }
+  }
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="rounded-xl bg-background/70"
+      onClick={handleExport}
+    >
+      <CalendarPlus className="mr-1.5 size-3.5" />
+      Salvar na Agenda
     </Button>
   );
 }
@@ -89,34 +136,84 @@ const ICONS: Record<ItineraryActivity["kind"], typeof Plane> = {
   outro: Sparkles,
 };
 
-function ChecklistBlock({ items }: { items: string[] }) {
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
+function ChecklistBlock({ items, storageKey }: { items: string[]; storageKey: string }) {
+  const fullKey = `luna:checklist:${storageKey}`;
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(fullKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as unknown;
+        if (parsed && typeof parsed === "object") {
+          setChecked(parsed as Record<string, boolean>);
+          return;
+        }
+      }
+    } catch {
+      // ignora bloqueio de localStorage
+    }
+    setChecked({});
+  }, [fullKey]);
+
+  function updateChecked(updater: (prev: Record<string, boolean>) => Record<string, boolean>) {
+    setChecked((prev) => {
+      const next = updater(prev);
+      try {
+        window.localStorage.setItem(fullKey, JSON.stringify(next));
+      } catch {
+        // ignora quota de localStorage
+      }
+      return next;
+    });
+  }
+
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Sem itens.</p>;
+
+  const doneCount = items.filter((item) => Boolean(checked[item])).length;
+
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          {doneCount} de {items.length} {items.length === 1 ? "item pronto" : "itens prontos"}
+        </span>
+        {doneCount > 0 && (
+          <button
+            type="button"
+            onClick={() => updateChecked(() => ({}))}
+            className="underline underline-offset-4 hover:text-foreground"
+          >
+            Limpar marcações
+          </button>
+        )}
+      </div>
       <ul className="space-y-2">
-        {items.map((item, index) => (
-          <li key={item + index} className="flex items-start gap-3">
-            <Checkbox
-              id={`check-${index}`}
-              checked={Boolean(checked[index])}
-              onCheckedChange={(value) =>
-                setChecked((prev) => ({ ...prev, [index]: value === true }))
-              }
-              className="mt-0.5"
-            />
-            <label
-              htmlFor={`check-${index}`}
-              className={
-                checked[index]
-                  ? "text-sm text-muted-foreground line-through"
-                  : "text-sm text-foreground"
-              }
-            >
-              {item}
-            </label>
-          </li>
-        ))}
+        {items.map((item, index) => {
+          const isDone = Boolean(checked[item]);
+          return (
+            <li key={item + index} className="flex items-start gap-3">
+              <Checkbox
+                id={`check-${storageKey}-${index}`}
+                checked={isDone}
+                onCheckedChange={(value) =>
+                  updateChecked((prev) => ({ ...prev, [item]: value === true }))
+                }
+                className="mt-0.5"
+              />
+              <label
+                htmlFor={`check-${storageKey}-${index}`}
+                className={
+                  isDone
+                    ? "cursor-pointer text-sm text-muted-foreground line-through"
+                    : "cursor-pointer text-sm text-foreground"
+                }
+              >
+                {item}
+              </label>
+            </li>
+          );
+        })}
       </ul>
       <div className="border-t border-border/60 pt-3">
         <Button asChild size="sm" variant="secondary" className="rounded-xl">
@@ -348,10 +445,14 @@ function DayByDaySection({
 export function ItineraryView({
   itinerary,
   destination,
+  rawDates,
+  storageKey,
   onEditDays,
 }: {
   itinerary: Itinerary;
   destination?: string;
+  rawDates?: unknown;
+  storageKey?: string;
   onEditDays?: ((rawContent: string) => Promise<void>) | undefined;
 }) {
   const overviewNames = useMemo(
@@ -388,7 +489,16 @@ export function ItineraryView({
               Tudo organizado: documentos, dia a dia, restaurantes, reservas e checklist.
             </p>
           </div>
-          {destination && <DownloadPdfButton itinerary={itinerary} destination={destination} />}
+          {destination && (
+            <div className="flex flex-wrap items-center gap-2">
+              <DownloadCalendarButton
+                itinerary={itinerary}
+                destination={destination}
+                rawDates={rawDates}
+              />
+              <DownloadPdfButton itinerary={itinerary} destination={destination} />
+            </div>
+          )}
         </div>
       </header>
 
@@ -504,7 +614,10 @@ export function ItineraryView({
             )}
           </TabsContent>
           <TabsContent value="checklist" className="pt-5">
-            <ChecklistBlock items={itinerary.checklist} />
+            <ChecklistBlock
+              items={itinerary.checklist}
+              storageKey={storageKey ?? destination ?? "padrao"}
+            />
           </TabsContent>
           <TabsContent value="essencial" className="pt-5">
             {itinerary.essencial ? (

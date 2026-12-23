@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { Send, Sparkles, AlertCircle, RotateCcw, CheckCircle2 } from "lucide-react";
+import { Send, Sparkles, AlertCircle, RotateCcw, CheckCircle2, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -55,14 +55,22 @@ function tripCities(profile: TripRow["profile"] | null | undefined): string[] | 
   return list.length > 0 ? list : null;
 }
 
+const REFINEMENT_SUGGESTIONS = [
+  "Deixe o ritmo dos dias um pouco mais leve",
+  "Sugira mais opções gastronômicas locais",
+  "Mostre alternativas mais econômicas de passeios",
+];
+
 export function TripChat({
   trip,
   initialMessages,
   onMessagesChange,
+  onOpenItinerary,
 }: {
   trip: TripRow;
   initialMessages: MessageRow[];
   onMessagesChange?: (messages: ChatMessage[]) => void;
+  onOpenItinerary?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
@@ -294,7 +302,7 @@ export function TripChat({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-4 pt-5 pb-6 sm:px-6">
+      <div className="thin-scrollbar flex-1 space-y-5 overflow-y-auto px-4 pt-5 pb-6 sm:px-6">
         {messages.map((message, index) => (
           <Bubble
             key={message.id ?? index}
@@ -305,6 +313,10 @@ export function TripChat({
             onRetry={retry}
             isFirstItinerary={index === firstItineraryIndex}
             skin={skin}
+            destination={trip.destination}
+            rawDates={trip.profile?.["dates"]}
+            storageKey={trip.id}
+            onOpenItinerary={onOpenItinerary}
           />
         ))}
         {busy && (
@@ -378,18 +390,42 @@ export function TripChat({
             />
           </div>
         )}
-        {!swipeOpen &&
-          !gate &&
-          !busy &&
-          !messages.some((m) => m.role === "assistant" && isItineraryMessage(m.content)) && (
+        {!swipeOpen && !gate && !busy && !hasItinerary && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10"
+              className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs text-primary transition hover:bg-primary/10"
               onClick={() => setSwipeOpen(true)}
             >
               <Sparkles className="size-3.5" /> Escolher atrações deslizando (opcional)
             </button>
-          )}
+            {messages.length >= 3 && (
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
+                onClick={() =>
+                  void send("Pode decidir o que faltar e montar meu roteiro completo agora.")
+                }
+              >
+                Montar roteiro completo agora <ArrowRight className="size-3" />
+              </button>
+            )}
+          </div>
+        )}
+        {hasItinerary && !busy && !showUpsell && !swipeOpen && (
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
+            {REFINEMENT_SUGGESTIONS.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                className="rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
+                onClick={() => void send(suggestion)}
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        )}
         <form
           className="flex items-end gap-2"
           onSubmit={(event) => {
@@ -417,7 +453,13 @@ export function TripChat({
             rows={2}
             className="min-h-[56px] resize-none rounded-2xl"
           />
-          <Button type="submit" size="icon" className="size-11 rounded-2xl" disabled={busy}>
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Enviar mensagem"
+            className="size-11 rounded-2xl"
+            disabled={busy || !draft.trim()}
+          >
             <Send className="size-4" />
           </Button>
         </form>
@@ -443,6 +485,10 @@ export function Bubble({
   onRetry,
   isFirstItinerary = true,
   skin,
+  destination,
+  rawDates,
+  storageKey,
+  onOpenItinerary,
 }: {
   role: "user" | "assistant";
   content: string;
@@ -451,6 +497,10 @@ export function Bubble({
   onRetry?: (message: string) => void;
   isFirstItinerary?: boolean;
   skin?: SkinId | undefined;
+  destination?: string | undefined;
+  rawDates?: unknown;
+  storageKey?: string | undefined;
+  onOpenItinerary?: (() => void) | undefined;
 }) {
   if (role === "assistant" && isItineraryMessage(content)) {
     if (!isFirstItinerary) {
@@ -459,14 +509,46 @@ export function Bubble({
           <span className="mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
             <CheckCircle2 className="size-4" />
           </span>
-          <div className="max-w-[85%] rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
-            Roteiro atualizado com essa mudança, já está refletido na aba{" "}
-            <span className="font-medium">Viagem</span>.
+          <div className="max-w-[85%] space-y-2 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
+            <p>Roteiro atualizado com essa mudança!</p>
+            {onOpenItinerary && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="rounded-xl"
+                onClick={onOpenItinerary}
+              >
+                Abrir aba Viagem <ArrowRight className="ml-1.5 size-3.5" />
+              </Button>
+            )}
           </div>
         </div>
       );
     }
-    return <ItineraryView itinerary={parseItinerary(content)} />;
+    return (
+      <div className="space-y-3">
+        <ItineraryView
+          itinerary={parseItinerary(content)}
+          {...(destination ? { destination } : {})}
+          rawDates={rawDates}
+          {...(storageKey ? { storageKey } : {})}
+        />
+        {onOpenItinerary && (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="rounded-xl"
+              onClick={onOpenItinerary}
+            >
+              Ver e editar na aba Viagem <ArrowRight className="ml-1.5 size-3.5" />
+            </Button>
+          </div>
+        )}
+      </div>
+    );
   }
 
   if (error) {

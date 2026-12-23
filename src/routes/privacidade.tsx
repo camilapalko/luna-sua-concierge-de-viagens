@@ -18,7 +18,7 @@ export const Route = createFileRoute("/privacidade")({
 // RASCUNHO: revisar com um profissional (LGPD) antes de considerar definitivo.
 function Privacidade() {
   return (
-    <LegalPage title="Política de privacidade" updated="novembro de 2026">
+    <LegalPage title="Política de privacidade" updated="dezembro de 2026">
       <p>
         A Luna é uma concierge digital de viagens. Esta página explica quais dados tratamos, para
         quê, e quais são os seus direitos conforme a Lei Geral de Proteção de Dados (LGPD).
