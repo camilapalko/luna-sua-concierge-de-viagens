@@ -38,7 +38,11 @@ import {
   type ItineraryActivity,
   type ItineraryDay,
 } from "@/lib/itinerary";
-import { activityBookingUrl, extractSuggestedHotelActions } from "@/lib/affiliates";
+import {
+  activityBookingUrl,
+  extractSuggestedHotelActions,
+  packingEssentialsAmazonUrl,
+} from "@/lib/affiliates";
 
 // Botão de download do roteiro em PDF — usa o MESMO objeto `itinerary` já
 // parseado que alimenta a tela (ver src/lib/itinerary-pdf.ts). Fica isolado
@@ -89,30 +93,40 @@ function ChecklistBlock({ items }: { items: string[] }) {
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Sem itens.</p>;
   return (
-    <ul className="space-y-2">
-      {items.map((item, index) => (
-        <li key={item + index} className="flex items-start gap-3">
-          <Checkbox
-            id={`check-${index}`}
-            checked={Boolean(checked[index])}
-            onCheckedChange={(value) =>
-              setChecked((prev) => ({ ...prev, [index]: value === true }))
-            }
-            className="mt-0.5"
-          />
-          <label
-            htmlFor={`check-${index}`}
-            className={
-              checked[index]
-                ? "text-sm text-muted-foreground line-through"
-                : "text-sm text-foreground"
-            }
-          >
-            {item}
-          </label>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-4">
+      <ul className="space-y-2">
+        {items.map((item, index) => (
+          <li key={item + index} className="flex items-start gap-3">
+            <Checkbox
+              id={`check-${index}`}
+              checked={Boolean(checked[index])}
+              onCheckedChange={(value) =>
+                setChecked((prev) => ({ ...prev, [index]: value === true }))
+              }
+              className="mt-0.5"
+            />
+            <label
+              htmlFor={`check-${index}`}
+              className={
+                checked[index]
+                  ? "text-sm text-muted-foreground line-through"
+                  : "text-sm text-foreground"
+              }
+            >
+              {item}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="border-t border-border/60 pt-3">
+        <Button asChild size="sm" variant="secondary" className="rounded-xl">
+          <a href={packingEssentialsAmazonUrl()} target="_blank" rel="noopener noreferrer">
+            Ver organizadores, adaptador e itens de mala na Amazon{" "}
+            <ExternalLink className="ml-1.5 size-3.5" />
+          </a>
+        </Button>
+      </div>
+    </div>
   );
 }
 

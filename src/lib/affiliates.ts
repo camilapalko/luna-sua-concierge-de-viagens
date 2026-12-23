@@ -54,15 +54,22 @@ function wrapAdmitad(baseUrl: string, targetUrl: string): string {
   }
 }
 
-/** Envelopa uma URL final via Travelpayouts (`https://tp.media/r`). */
-function wrapTravelpayouts(programId: string, targetUrl: string): string | null {
+/**
+ * Envelopa uma URL final via Travelpayouts (`https://tp.media/r`).
+ * Exige o formato `"campaign_id:promo_id"` (ex.: `"541:8310"`), garantindo
+ * redirecionamento HTTP 302 válido tanto na web quanto dentro do PDF.
+ */
+function wrapTravelpayouts(programSpec: string, targetUrl: string): string | null {
   const marker = env("VITE_TRAVELPAYOUTS_MARKER");
   const trs = env("VITE_TRAVELPAYOUTS_TRS");
-  if (!marker || !programId) return null;
+  if (!marker || !programSpec || !programSpec.includes(":")) return null;
+  const [campaignId, promoId] = programSpec.split(":").map((s) => s.trim());
+  if (!campaignId || !promoId) return null;
   const tp = new URL("https://tp.media/r");
+  tp.searchParams.set("campaign_id", campaignId);
   tp.searchParams.set("marker", marker);
+  tp.searchParams.set("p", promoId);
   if (trs) tp.searchParams.set("trs", trs);
-  tp.searchParams.set("p", programId);
   tp.searchParams.set("u", targetUrl);
   tp.searchParams.set("sub_id", "luna");
   return tp.toString();
@@ -364,7 +371,65 @@ export function decorateAffiliateUrl(rawUrl: string): string {
     return parsed.toString();
   }
 
+  // 19. Klook (Parques Disney/Universal, JR Pass e Ásia — via Travelpayouts)
+  if (matchesDomain(host, "klook.com")) {
+    const tpWrapped = wrapTravelpayouts(env("VITE_TP_PROGRAM_KLOOK"), parsed.toString());
+    if (tpWrapped) return tpWrapped;
+    return parsed.toString();
+  }
+
+  // 20. Welcome Pickups (Transfer receptivo boutique — via Travelpayouts)
+  if (matchesDomain(host, "welcomepickups.com")) {
+    const tpWrapped = wrapTravelpayouts(env("VITE_TP_PROGRAM_WELCOMEPICKUPS"), parsed.toString());
+    if (tpWrapped) return tpWrapped;
+    return parsed.toString();
+  }
+
+  // 21. Radical Storage (Guarda-volumes internacional — via Travelpayouts)
+  if (matchesDomain(host, "radicalstorage.com")) {
+    const tpWrapped = wrapTravelpayouts(env("VITE_TP_PROGRAM_RADICALSTORAGE"), parsed.toString());
+    if (tpWrapped) return tpWrapped;
+    return parsed.toString();
+  }
+
+  // 22. Bounce / Nannybag (Guarda-volumes de malas)
+  if (
+    matchesDomain(host, "bounce.com") ||
+    matchesDomain(host, "usebounce.com") ||
+    matchesDomain(host, "nannybag.com")
+  ) {
+    const bounceUrl = env("VITE_AFFILIATE_BOUNCE_URL");
+    if (bounceUrl && /^https:\/\//i.test(bounceUrl)) return bounceUrl;
+    return parsed.toString();
+  }
+
+  // 23. Ferryhopper (Ferries na Itália, Ilhas Gregas e Mediterrâneo)
+  if (matchesDomain(host, "ferryhopper.com")) {
+    const fhUrl = env("VITE_AFFILIATE_FERRYHOPPER_URL");
+    if (fhUrl && /^https:\/\//i.test(fhUrl)) return fhUrl;
+    const fhCode = env("VITE_AFFILIATE_FERRYHOPPER_CODE");
+    if (fhCode) parsed.searchParams.set("aff_uid", fhCode);
+    return parsed.toString();
+  }
+
+  // 24. Amazon Associados Brasil (Itens essenciais de mala e viagem)
+  if (matchesDomain(host, "amazon.com.br")) {
+    const amazonTag = env("VITE_AFFILIATE_AMAZON_TAG");
+    if (amazonTag) {
+      parsed.searchParams.set("tag", amazonTag);
+      if (!parsed.searchParams.has("linkCode")) parsed.searchParams.set("linkCode", "ll2");
+    }
+    return parsed.toString();
+  }
+
   return parsed.toString();
+}
+
+/** Link para itens essenciais de mala na Amazon Brasil (monetizado com tag de associada). */
+export function packingEssentialsAmazonUrl(): string {
+  return decorateAffiliateUrl(
+    "https://www.amazon.com.br/s?k=acessorios+organizador+mala+viagem+adaptador",
+  );
 }
 
 /** Link de busca direta de um passeio específico no GetYourGuide (já monetizado). */
