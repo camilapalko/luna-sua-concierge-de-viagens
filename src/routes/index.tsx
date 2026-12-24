@@ -372,7 +372,8 @@ function Home() {
         <PlanningPreviewSection />
 
         {/* FAQ */}
-        <section className="mx-auto max-w-3xl px-4 py-14 sm:py-16">
+        <div className="luna-night-sky relative isolate overflow-hidden">
+        <section className="mx-auto max-w-3xl px-4 pb-8 pt-14 sm:pt-16">
           <h2 className="text-center font-display text-3xl font-normal sm:text-4xl">
             Perguntas frequentes
           </h2>
@@ -391,8 +392,8 @@ function Home() {
         </section>
 
         {/* CHAMADA FINAL EDITORIAL NOTURNA COM CONSTELAÇÕES DOURADAS */}
-        <section className="luna-night-sky relative isolate overflow-hidden px-4 pb-24 pt-40 text-night-foreground sm:pb-28 sm:pt-52">
-          <div className="relative mx-auto max-w-4xl p-8 text-center sm:p-12">
+        <section className="relative px-4 pb-20 pt-4 text-night-foreground sm:pb-24">
+          <div className="relative mx-auto max-w-4xl px-8 py-10 text-center sm:px-12">
 
             <span className="relative inline-flex items-center gap-1.5 rounded-full border border-night-gold/45 bg-night-foreground/12 px-3.5 py-1 text-xs text-night-foreground/90 backdrop-blur-sm">
               <Sparkles className="size-3.5 text-night-gold" /> Planejamento gratuito
@@ -418,6 +419,7 @@ function Home() {
             </Button>
           </div>
         </section>
+        </div>
       </main>
 
       <SiteFooter />
