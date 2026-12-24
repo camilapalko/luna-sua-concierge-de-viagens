@@ -414,6 +414,7 @@
 
 /* Celular: amplia a área de toque de botões pequenos (mínimo recomendado de
    44px) sem mudar o layout, usando uma área invisível ao redor. */
+@layer base {
 @media (pointer: coarse) {
   button,
   [role="tab"],
@@ -427,4 +428,5 @@
     position: absolute;
     inset: -6px;
   }
+}
 }
