@@ -391,31 +391,23 @@ function Home() {
         </section>
 
         {/* CHAMADA FINAL EDITORIAL NOTURNA COM CONSTELAÇÕES DOURADAS */}
-        <section className="mx-auto max-w-4xl px-4 pb-24">
-          <div className="starfield-gold relative overflow-hidden rounded-3xl border border-[#C9A84C]/45 bg-[#1A2240] p-8 text-center text-[#F9F5EF] shadow-[0_24px_60px_-18px_rgba(26,34,64,0.45)] sm:p-12">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-[#4A819A]/25 blur-3xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-16 -left-16 size-56 rounded-full bg-[#C9A84C]/18 blur-3xl"
-            />
+        <section className="luna-night-sky relative isolate overflow-hidden px-4 pb-24 pt-40 text-night-foreground sm:pb-28 sm:pt-52">
+          <div className="relative mx-auto max-w-4xl p-8 text-center sm:p-12">
 
-            <span className="relative inline-flex items-center gap-1.5 rounded-full border border-[#C9A84C]/45 bg-[#F9F5EF]/12 px-3.5 py-1 text-xs text-[#F9F5EF]/90 backdrop-blur-sm">
-              <Sparkles className="size-3.5 text-[#C9A84C]" /> Planejamento gratuito
+            <span className="relative inline-flex items-center gap-1.5 rounded-full border border-night-gold/45 bg-night-foreground/12 px-3.5 py-1 text-xs text-night-foreground/90 backdrop-blur-sm">
+              <Sparkles className="size-3.5 text-night-gold" /> Planejamento gratuito
             </span>
-            <h2 className="relative mt-4 font-display text-3xl font-normal text-[#F9F5EF] sm:text-4xl">
+            <h2 className="relative mt-4 font-display text-3xl font-normal text-night-foreground sm:text-4xl">
               Vamos planejar sua próxima viagem?
             </h2>
-            <p className="relative mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#F9F5EF]/78">
+            <p className="relative mx-auto mt-3 max-w-md text-sm leading-relaxed text-night-foreground/85">
               Leva menos de dois minutos para contar seus desejos, e você só entra na conta na hora
               de salvar o roteiro completo.
             </p>
             <Button
               asChild
               size="lg"
-              className="relative mt-7 min-h-12 w-full rounded-2xl border border-[#C9A84C]/50 bg-[#F9F5EF] px-8 text-[#1A2240] hover:bg-[#E6E6FA] sm:w-auto"
+              className="relative mt-7 min-h-12 w-full rounded-2xl border border-night-gold/50 bg-night-foreground px-8 text-night hover:bg-lavender sm:w-auto"
             >
               <Link
                 to="/chat"
