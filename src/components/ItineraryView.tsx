@@ -35,8 +35,8 @@ import { downloadItineraryIcs } from "@/lib/itinerary-ics";
 import { estimateItineraryBudget, formatBrl } from "@/lib/itinerary-budget";
 import { toast } from "sonner";
 import {
-  extractImageNames,
   extractLinks,
+  extractSectionPlaceNames,
   updateDaysInRawContent,
   type Itinerary,
   type ItineraryActivity,
@@ -457,24 +457,42 @@ export function ItineraryView({
   storageKey?: string;
   onEditDays?: ((rawContent: string) => Promise<void>) | undefined;
 }) {
-  const overviewNames = useMemo(
-    () => [
-      ...extractImageNames(itinerary.hospedagem),
-      ...extractImageNames(itinerary.restaurantes),
-    ],
-    [itinerary],
+  const hotelPlaces = useMemo(
+    () => extractSectionPlaceNames(itinerary.hospedagem, destination),
+    [itinerary.hospedagem, destination],
   );
-  const dayMapEntries = useMemo(
-    () =>
-      itinerary.dias.map((day, index) => {
-        const match = /^Dia\s*\d+/i.exec(day.title);
-        return {
-          label: match ? match[0] : `Dia ${index + 1}`,
-          placeNames: day.activities.flatMap((a) => a.places),
-        };
-      }),
-    [itinerary],
+  const restaurantPlaces = useMemo(
+    () => extractSectionPlaceNames(itinerary.restaurantes, destination),
+    [itinerary.restaurantes, destination],
   );
+
+  const dayMapEntries = useMemo(() => {
+    const primaryHotel = hotelPlaces[0];
+    return itinerary.dias.map((day, index) => {
+      const match = /^Dia\s*\d+/i.exec(day.title);
+      const rawPlaces = day.activities
+        .flatMap((a) => a.places)
+        .map((p) => (destination && !p.includes(",") ? `${p}, ${destination}` : p));
+      const uniqueDayPlaces = Array.from(new Set(rawPlaces));
+      // Se o dia tem só 1 passeio, conecta a rota saindo do hotel principal até ele
+      const placeNames =
+        uniqueDayPlaces.length === 1 && primaryHotel && primaryHotel !== uniqueDayPlaces[0]
+          ? [primaryHotel, uniqueDayPlaces[0]!]
+          : uniqueDayPlaces;
+      return {
+        label: match ? match[0] : `Dia ${index + 1}`,
+        placeNames,
+      };
+    });
+  }, [itinerary.dias, destination, hotelPlaces]);
+
+  const overviewNames = useMemo(() => {
+    const mainDayStops = dayMapEntries
+      .map((d) => d.placeNames[0])
+      .filter((p): p is string => Boolean(p));
+    const combined = [...hotelPlaces.slice(0, 2), ...mainDayStops, ...restaurantPlaces.slice(0, 2)];
+    return Array.from(new Set(combined)).slice(0, 10);
+  }, [hotelPlaces, dayMapEntries, restaurantPlaces]);
   const hotelActions = useMemo(
     () =>
       extractSuggestedHotelActions(itinerary.hospedagem, itinerary.linksHospedagem, destination),
