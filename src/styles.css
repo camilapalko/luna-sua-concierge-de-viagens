@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "leaflet/dist/leaflet.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -37,6 +38,9 @@
   --color-serenity-soft: var(--serenity-soft);
   --color-lavender: var(--lavender);
   --color-gold: var(--gold);
+  --color-night: var(--night);
+  --color-night-foreground: var(--night-foreground);
+  --color-night-gold: var(--night-gold);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -57,6 +61,9 @@
   --serenity-soft: oklch(0.93 0.025 226.9);
   --lavender: oklch(0.927 0.031 299.6);
   --gold: oklch(0.921 0.06 92);
+  --night: oklch(0.26 0.055 270);
+  --night-foreground: oklch(0.972 0.01 80);
+  --night-gold: oklch(0.742 0.115 90);
 
   --background: oklch(1 0 0);
   --foreground: oklch(0.27 0.02 240);
@@ -130,11 +137,14 @@
 }
 
 @utility bg-luna {
-  background-image: linear-gradient(
-    180deg,
-    var(--color-background) 0%,
-    color-mix(in oklab, var(--color-lavender) 55%, var(--color-background)) 100%
-  );
+  background-image:
+    radial-gradient(1200px 600px at 12% -5%, oklch(0.927 0.031 299.6 / 0.55), transparent 60%),
+    radial-gradient(900px 520px at 88% 12%, oklch(0.921 0.06 92 / 0.28), transparent 58%),
+    linear-gradient(
+      180deg,
+      var(--color-background) 0%,
+      color-mix(in oklab, var(--color-lavender) 52%, var(--color-background)) 100%
+    );
 }
 
 @utility card-luna {
@@ -142,6 +152,153 @@
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-card);
   border: 1px solid var(--color-border);
+}
+
+@keyframes luna-float-y {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 34px);
+  }
+  50% {
+    transform: translate3d(0, -7px, 34px);
+  }
+}
+
+@keyframes luna-step-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes luna-reveal-glow {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes luna-aurora {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -14px, 0) scale(1.05);
+  }
+}
+
+.luna-float {
+  animation: luna-float-y 5.5s ease-in-out infinite;
+}
+
+.luna-float-delayed {
+  animation: luna-float-y 6.4s ease-in-out 1.4s infinite;
+}
+
+.luna-step-enter {
+  animation: luna-step-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.luna-itinerary-reveal {
+  animation: luna-reveal-glow 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.luna-aurora-orb {
+  animation: luna-aurora 14s ease-in-out infinite;
+}
+
+/* Reflexo dourado sutil que acompanha o mouse nos cards da Home */
+.card-spotlight {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease;
+}
+
+.card-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(201, 168, 76, 0.16),
+    transparent 65%
+  );
+}
+
+.card-spotlight:hover {
+  transform: translateY(-3px);
+  border-color: rgba(201, 168, 76, 0.42);
+  box-shadow: 0 16px 44px -14px oklch(0.58 0.06 227 / 0.26);
+}
+
+.card-spotlight:hover::before {
+  opacity: 1;
+}
+
+.luna-night-sky {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in oklab, var(--lavender) 60%, var(--background)) 25%,
+    color-mix(in oklab, var(--serenity) 18%, var(--lavender)) 40%,
+    color-mix(in oklab, var(--night) 70%, var(--serenity)) 65%,
+    var(--night) 85%
+  );
+}
+
+.luna-night-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 25px 36px, var(--night-foreground) 85%, transparent),
+    radial-gradient(1px 1px at 95px 85px, var(--night-foreground) 70%, transparent),
+    radial-gradient(1.5px 1.5px at 160px 48px, var(--night-gold) 80%, transparent),
+    radial-gradient(0.8px 0.8px at 65px 130px, var(--night-foreground) 70%, transparent);
+  background-size: 217px 173px, 307px 239px, 397px 281px, 179px 211px;
+  mask-image: linear-gradient(180deg, transparent 15%, black 55%);
+  opacity: 0.65;
+}
+
+.starfield-gold {
+  background-image:
+    radial-gradient(1.5px 1.5px at 14% 24%, rgba(201, 168, 76, 0.75), transparent),
+    radial-gradient(1px 1px at 32% 68%, rgba(249, 245, 239, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 64% 18%, rgba(201, 168, 76, 0.65), transparent),
+    radial-gradient(1.2px 1.2px at 82% 52%, rgba(249, 245, 239, 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 48% 82%, rgba(201, 168, 76, 0.55), transparent),
+    radial-gradient(1px 1px at 90% 22%, rgba(201, 168, 76, 0.7), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .luna-float,
+  .luna-float-delayed,
+  .luna-step-enter,
+  .luna-itinerary-reveal,
+  .luna-aurora-orb {
+    animation: none !important;
+  }
+  .card-spotlight:hover {
+    transform: none;
+  }
 }
 
 /* Some carrosséis (ex.: seção "Veja o que você vai receber") usam scroll
@@ -174,4 +331,82 @@
     background-color: var(--color-border);
     border-radius: 9999px;
   }
+}
+
+/* Pinos numerados e popups editoriais do Mapa de Rotas da Luna */
+.luna-map-container {
+  font-family: var(--font-sans);
+  background: #f3efe8;
+}
+
+.luna-map-container .leaflet-control-attribution {
+  font-size: 10px;
+  background: rgba(249, 245, 239, 0.82);
+  backdrop-filter: blur(8px);
+  color: #5b6478;
+  border-top-left-radius: 8px;
+  padding: 2px 6px;
+}
+
+.luna-map-pin-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.luna-map-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: #1a2240;
+  color: #f9f5ef;
+  border: 2px solid #f9f5ef;
+  box-shadow: 0 6px 16px rgba(26, 34, 64, 0.32);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.luna-map-pin--endpoint {
+  width: 34px;
+  height: 34px;
+  background: #1a2240;
+  border: 2.5px solid #c9a84c;
+  box-shadow:
+    0 0 0 4px rgba(201, 168, 76, 0.24),
+    0 6px 18px rgba(26, 34, 64, 0.36);
+}
+
+.luna-map-pin--active {
+  transform: scale(1.16);
+  border-color: #c9a84c;
+  box-shadow:
+    0 0 0 6px rgba(201, 168, 76, 0.34),
+    0 8px 20px rgba(26, 34, 64, 0.42);
+}
+
+.luna-map-container .leaflet-popup-content-wrapper {
+  background: rgba(249, 245, 239, 0.96);
+  backdrop-filter: blur(12px);
+  color: #1a2240;
+  border: 1px solid rgba(201, 168, 76, 0.38);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(26, 34, 64, 0.18);
+  padding: 2px;
+}
+
+.luna-map-container .leaflet-popup-tip {
+  background: rgba(249, 245, 239, 0.96);
+}
+
+.luna-map-container .leaflet-popup-content {
+  margin: 10px 12px;
+  font-family: var(--font-sans);
+  font-weight: 400;
 }

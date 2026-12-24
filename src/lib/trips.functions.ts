@@ -166,6 +166,26 @@ export const saveItineraryEdit = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const renameTrip = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        tripId: z.string().uuid(),
+        title: z.string().trim().min(1).max(120),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const cleanTitle = data.title.replace(/[—–]/g, "·").trim();
+    const { error } = await context.supabase
+      .from("trips")
+      .update({ title: cleanTitle })
+      .eq("id", data.tripId);
+    if (error) throw new Error(error.message);
+    return { ok: true, title: cleanTitle };
+  });
+
 export const deleteTrip = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => tripIdSchema.parse(input))
@@ -175,8 +195,73 @@ export const deleteTrip = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+function normalizeCoordKey(value: string): string {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+async function geocodePlaceLive(
+  query: string,
+  googleApiKey: string | undefined,
+): Promise<{ placeId: string | null; lat: number; lng: number } | null> {
+  if (googleApiKey) {
+    try {
+      const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": googleApiKey,
+          "X-Goog-FieldMask": "places.id,places.location",
+        },
+        body: JSON.stringify({ textQuery: query, languageCode: "pt-BR", maxResultCount: 1 }),
+      });
+      if (res.ok) {
+        const payload = (await res.json()) as {
+          places?: Array<{ id?: string; location?: { latitude?: number; longitude?: number } }>;
+        };
+        const first = payload.places?.[0];
+        if (first?.location?.latitude != null && first.location.longitude != null) {
+          return {
+            placeId: first.id ?? null,
+            lat: first.location.latitude,
+            lng: first.location.longitude,
+          };
+        }
+      }
+    } catch {
+      // fallback abaixo
+    }
+  }
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=pt-BR&q=${encodeURIComponent(query)}`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "LunaConciergeViagens/1.0 (https://luna-travel-concierge.lovable.app)",
+      },
+    });
+    if (res.ok) {
+      const items = (await res.json()) as Array<{ lat?: string; lon?: string; place_id?: number }>;
+      const hit = items[0];
+      const lat = hit?.lat ? Number.parseFloat(hit.lat) : Number.NaN;
+      const lng = hit?.lon ? Number.parseFloat(hit.lon) : Number.NaN;
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        return {
+          placeId: hit?.place_id ? `osm:${hit.place_id}` : null,
+          lat,
+          lng,
+        };
+      }
+    }
+  } catch {
+    // silencioso
+  }
+
+  return null;
+}
+
 export const getPlaceCoordinates = createServerFn({ method: "POST" })
-  // Funcao publica que usa a service role: limita o tamanho da consulta.
+  // Funcao publica que usa a service role: limita o tamanho da consulta e
+  // geocodifica sob demanda paradas que ainda nao estavam em place_photos.
   .inputValidator((input: unknown) =>
     z.object({ names: z.array(z.string().max(160)).max(40) }).parse(input),
   )
@@ -188,16 +273,79 @@ export const getPlaceCoordinates = createServerFn({ method: "POST" })
         import("@/lib/rate-limit.server"),
         import("@/integrations/supabase/client.server"),
       ]);
-    if (!checkRateLimit(`coords:${clientKeyFromRequest(getRequest())}`, 40, 60_000)) {
+    if (!checkRateLimit(`coords:${clientKeyFromRequest(getRequest())}`, 60, 60_000)) {
       return [];
     }
-    const normalized = data.names.map((n) => n.trim().replace(/\s+/g, " ").toLowerCase());
-    const { data: rows, error } = await supabaseAdmin
+
+    const requested = Array.from(
+      new Set(data.names.map((n) => n.trim()).filter((n) => n.length > 0)),
+    );
+    const lookupKeys = new Set<string>();
+    for (const raw of requested) {
+      lookupKeys.add(normalizeCoordKey(raw));
+      const commaIdx = raw.indexOf(",");
+      if (commaIdx > 0) {
+        lookupKeys.add(normalizeCoordKey(raw.slice(0, commaIdx)));
+      }
+    }
+
+    const { data: rows } = await supabaseAdmin
       .from("place_photos")
       .select("query, lat, lng")
-      .in("query", normalized);
-    if (error || !rows) return [];
-    return rows
-      .filter((r) => r.lat != null && r.lng != null)
-      .map((r) => ({ name: r.query, lat: r.lat as number, lng: r.lng as number }));
+      .in("query", Array.from(lookupKeys));
+
+    const coordByKey = new Map<string, { lat: number; lng: number }>();
+    for (const row of rows ?? []) {
+      if (row.lat != null && row.lng != null) {
+        coordByKey.set(normalizeCoordKey(row.query), {
+          lat: row.lat as number,
+          lng: row.lng as number,
+        });
+      }
+    }
+
+    const missing: string[] = [];
+    for (const raw of requested) {
+      const fullKey = normalizeCoordKey(raw);
+      const baseKey = raw.includes(",") ? normalizeCoordKey(raw.slice(0, raw.indexOf(","))) : "";
+      if (!coordByKey.has(fullKey) && (!baseKey || !coordByKey.has(baseKey))) {
+        missing.push(raw);
+      }
+    }
+
+    if (missing.length > 0) {
+      const googleApiKey = process.env["GOOGLE_MAPS_API_KEY"];
+      await Promise.all(
+        missing.slice(0, 12).map(async (raw) => {
+          const fullKey = normalizeCoordKey(raw);
+          const resolved = await geocodePlaceLive(raw, googleApiKey);
+          if (!resolved) return;
+          coordByKey.set(fullKey, { lat: resolved.lat, lng: resolved.lng });
+          try {
+            await supabaseAdmin.from("place_photos").upsert(
+              {
+                query: fullKey,
+                google_place_id: resolved.placeId,
+                lat: resolved.lat,
+                lng: resolved.lng,
+              },
+              { onConflict: "query" },
+            );
+          } catch {
+            // ignora erro de cache
+          }
+        }),
+      );
+    }
+
+    const results: Array<{ name: string; lat: number; lng: number }> = [];
+    for (const raw of requested) {
+      const fullKey = normalizeCoordKey(raw);
+      const baseKey = raw.includes(",") ? normalizeCoordKey(raw.slice(0, raw.indexOf(","))) : "";
+      const hit = coordByKey.get(fullKey) ?? (baseKey ? coordByKey.get(baseKey) : undefined);
+      if (hit) {
+        results.push({ name: fullKey, lat: hit.lat, lng: hit.lng });
+      }
+    }
+    return results;
   });

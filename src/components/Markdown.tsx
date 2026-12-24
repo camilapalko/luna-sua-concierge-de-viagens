@@ -23,6 +23,19 @@ export function Markdown({ content, className }: { content: string; className?: 
               </a>
             );
           },
+          img: ({ src, alt, ...props }) => {
+            if (!src || /loremflickr\.com/i.test(src)) return null;
+            return (
+              <img
+                {...props}
+                src={src}
+                alt={alt ?? ""}
+                loading="lazy"
+                decoding="async"
+                className="my-2 max-h-64 w-full max-w-md rounded-2xl border border-border/70 object-cover shadow-xs"
+              />
+            );
+          },
         }}
       >
         {content}

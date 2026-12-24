@@ -38,6 +38,9 @@ export function SiteHeader() {
 
         {/* Telas médias/grandes: todos os botões visíveis lado a lado. */}
         <nav aria-label="Principal" className="hidden items-center gap-2 sm:flex">
+          <Button asChild variant="ghost" className="min-h-11 rounded-xl">
+            <Link to="/destinos">Destinos</Link>
+          </Button>
           {user && (
             <>
               <Button asChild variant="ghost" className="min-h-11 rounded-xl">
@@ -81,6 +84,9 @@ export function SiteHeader() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-44">
                 <DropdownMenuItem asChild className="min-h-11">
+                  <Link to="/destinos">Destinos</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="min-h-11">
                   <Link to="/minhas-viagens">Minhas viagens</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="min-h-11">
@@ -92,11 +98,16 @@ export function SiteHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button asChild className="min-h-11 rounded-xl px-4">
-              <Link to="/auth" search={{ redirect: pathname }}>
-                Entrar
-              </Link>
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <Button asChild variant="ghost" className="min-h-11 rounded-xl px-3">
+                <Link to="/destinos">Destinos</Link>
+              </Button>
+              <Button asChild className="min-h-11 rounded-xl px-4">
+                <Link to="/auth" search={{ redirect: pathname }}>
+                  Entrar
+                </Link>
+              </Button>
+            </div>
           )}
         </div>
       </div>

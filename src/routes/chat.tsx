@@ -76,6 +76,10 @@ const QUICK_START_PRESETS: Array<{ label: string; answers: Answers }> = [
 const STORAGE_KEY = "luna:intake-pendente";
 
 export const Route = createFileRoute("/chat")({
+  validateSearch: (search: Record<string, unknown>): { destino?: string } => {
+    const raw = typeof search["destino"] === "string" ? search["destino"].trim().slice(0, 120) : "";
+    return raw ? { destino: raw } : {};
+  },
   head: () => ({
     meta: [
       { title: "Planejar viagem com a Luna" },
@@ -112,6 +116,7 @@ function nextUnansweredIndex(answers: Answers): number {
 
 function ChatPage() {
   const navigate = useNavigate();
+  const { destino: preselectedDestino } = Route.useSearch();
   const { session, loading } = useSession();
   const [answers, setAnswers] = useState<Answers>({});
   const [index, setIndex] = useState(0);
@@ -120,6 +125,7 @@ function ChatPage() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [creating, setCreating] = useState(false);
+  const [createFailed, setCreateFailed] = useState(false);
   const [usedProfileDefaults, setUsedProfileDefaults] = useState(false);
   const [quickStartOpen, setQuickStartOpen] = useState(false);
   const [quickText, setQuickText] = useState("");
@@ -127,6 +133,7 @@ function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const submitted = useRef(false);
   const profileApplied = useRef(false);
+  const preselectedApplied = useRef(false);
   // Registra "intake_iniciado" uma vez so por visita a esta tela.
   const intakeStartTracked = useRef(false);
 
@@ -160,6 +167,21 @@ function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [index]);
 
+  // Quando a pessoa vem do Globo 3D ou da Vitrine da Home (/chat?destino=...),
+  // já preenche o destino escolhido e avança direto para a próxima pergunta.
+  useEffect(() => {
+    if (preselectedApplied.current || !preselectedDestino) return;
+    if (index !== 0 || Object.keys(answers).length > 0) return;
+    if (window.localStorage.getItem(STORAGE_KEY)) return;
+    preselectedApplied.current = true;
+    const initial: Answers = {
+      service_type: "Viagem Completa",
+      destination: preselectedDestino,
+    };
+    setAnswers(initial);
+    setIndex(nextUnansweredIndex(initial));
+  }, [preselectedDestino, index, answers]);
+
   // Passo "Rota": quando a pessoa pediu pra Luna montar a rota, busca 3 ideias
   // de rota na hora. Se o destino ja e uma cidade unica (ou a busca falha),
   // responde sozinho com o proprio destino e segue o questionario.
@@ -172,7 +194,7 @@ function ChatPage() {
     suggestRoutesFn({
       data: {
         destination,
-        duration: String(answers["trip_duration"] ?? ""),
+        duration: String(answers["trip_duration"] ?? answers["dates"] ?? ""),
         interests: Array.isArray(rawInterests) ? rawInterests : [],
       },
     })
@@ -197,7 +219,7 @@ function ChatPage() {
   useEffect(() => {
     if (profileApplied.current) return;
     if (!profileQuery.data) return;
-    if (index !== 0 || Object.keys(answers).length > 0) return;
+    if (intakeStartTracked.current) return;
     if (window.localStorage.getItem(STORAGE_KEY)) return;
 
     const { defaults, milesPrograms } = profileQuery.data;
@@ -206,17 +228,25 @@ function ChatPage() {
     if (!hasDefaults && !hasMiles) return;
 
     profileApplied.current = true;
-    const merged: Answers = { ...defaults, __hasMiles: hasMiles ? "yes" : "no" };
+    // Preserva respostas já preenchidas pela URL (?destino=...) sem sobrescrevê-las
+    const merged: Answers = {
+      ...defaults,
+      __hasMiles: hasMiles ? "yes" : "no",
+      ...answers,
+    };
     setAnswers(merged);
     setIndex(nextUnansweredIndex(merged));
     setUsedProfileDefaults(true);
-  }, [profileQuery.data, index, answers]);
+  }, [profileQuery.data, answers]);
 
   function ignoreProfileDefaults() {
     profileApplied.current = true;
     setUsedProfileDefaults(false);
-    setAnswers({});
-    setIndex(0);
+    const base: Answers = preselectedDestino
+      ? { service_type: "Viagem Completa", destination: preselectedDestino }
+      : {};
+    setAnswers(base);
+    setIndex(nextUnansweredIndex(base));
   }
 
   // Usada tanto pelos chips de ideia pronta quanto pelo modo "conte com suas
@@ -285,6 +315,7 @@ function ChatPage() {
       }
 
       setCreating(true);
+      setCreateFailed(false);
       try {
         const { tripId } = await createTrip({
           data: {
@@ -294,6 +325,7 @@ function ChatPage() {
             firstMessage: profileSummary(finalAnswers, profileQuery.data?.milesPrograms ?? []),
           },
         });
+        window.localStorage.removeItem(STORAGE_KEY);
         trackStep("viagem_criada", {
           tripId,
           meta: { servico: String(finalAnswers["service_type"] ?? "") },
@@ -302,25 +334,35 @@ function ChatPage() {
       } catch (error) {
         submitted.current = false;
         setCreating(false);
+        setCreateFailed(true);
+        // Preserva as respostas para a pessoa tentar de novo sem perder o questionário
+        setAnswers(finalAnswers);
+        setIndex(INTAKE_QUESTIONS.length);
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(finalAnswers));
+        } catch {
+          // ignora bloqueio de localStorage
+        }
         toast.error(error instanceof Error ? error.message : "Não consegui criar sua viagem.");
       }
     },
     [navigate, session, profileQuery.data],
   );
 
-  // Retoma o intake respondido antes do login. Importante: remove a chave do
-  // localStorage IMEDIATAMENTE ao ler, antes de criar a viagem — se essa tela
-  // rodar em duas abas ou recarregar no meio do fluxo de login, isso evita
-  // que a mesma viagem seja criada duas vezes (o que já aconteceu).
+  // Retoma o intake respondido antes do login sem descartar respostas se houver
+  // falha momentânea de rede na hora de criar a viagem.
   useEffect(() => {
     if (loading || !session || submitted.current) return;
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (!stored) return;
     window.localStorage.removeItem(STORAGE_KEY);
     try {
-      void finish(JSON.parse(stored) as Answers);
+      const parsed = JSON.parse(stored) as Answers;
+      setAnswers(parsed);
+      setIndex(INTAKE_QUESTIONS.length);
+      void finish(parsed);
     } catch {
-      // já removido acima, nada mais a fazer
+      // JSON inválido já removido
     }
   }, [loading, session, finish]);
 
@@ -436,7 +478,7 @@ function ChatPage() {
           )}
 
           {question && !done && (
-            <div className="space-y-4">
+            <div key={question.id} className="luna-step-enter space-y-4">
               {index > 0 && (
                 <Button
                   type="button"
@@ -561,7 +603,7 @@ function ChatPage() {
                   </label>
                   <Button
                     className="min-h-11 rounded-xl px-5"
-                    disabled={!start || !end}
+                    disabled={!start || !end || end < start}
                     onClick={() => answer(`${formatDate(start)} a ${formatDate(end)}`)}
                   >
                     Confirmar datas
@@ -580,17 +622,31 @@ function ChatPage() {
           )}
 
           {done && (
-            <div className="card-luna flex items-center gap-3 p-6">
-              {creating ? (
-                <Loader2 className="size-5 animate-spin text-primary" />
-              ) : (
-                <LunaLogo size={36} />
+            <div className="card-luna flex flex-wrap items-center justify-between gap-3 p-6">
+              <div className="flex items-center gap-3">
+                {creating ? (
+                  <Loader2 className="size-5 animate-spin text-primary" />
+                ) : (
+                  <LunaLogo size={36} />
+                )}
+                <p className="text-sm text-muted-foreground">
+                  {createFailed
+                    ? "Tivemos uma oscilação ao salvar sua viagem, mas suas respostas estão guardadas."
+                    : session
+                      ? "Perfeito! Estou organizando tudo e já começo o seu planejamento…"
+                      : "Só falta entrar na sua conta para eu salvar essa viagem e continuar."}
+                </p>
+              </div>
+              {createFailed && session && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="rounded-xl"
+                  onClick={() => void finish(answers)}
+                >
+                  Tentar novamente
+                </Button>
               )}
-              <p className="text-sm text-muted-foreground">
-                {session
-                  ? "Perfeito! Estou organizando tudo e já começo o seu planejamento…"
-                  : "Só falta entrar na sua conta para eu salvar essa viagem e continuar."}
-              </p>
             </div>
           )}
           <div ref={bottomRef} />

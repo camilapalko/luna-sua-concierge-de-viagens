@@ -1,4 +1,5 @@
 import { trackFunnelEvent, type FunnelStep } from "@/lib/funnel.functions";
+import { getAffiliatePartnerMeta } from "@/lib/affiliates";
 
 const SESSION_KEY = "luna:sid";
 
@@ -32,4 +33,26 @@ export function trackStep(
   trackFunnelEvent({
     data: { sessionId: sid, step, tripId: options?.tripId ?? null, meta: options?.meta },
   }).catch(() => {});
+}
+
+export function trackAffiliateClick(params: {
+  url: string;
+  placement: string;
+  destination?: string | undefined;
+  tripId?: string | null | undefined;
+}): void {
+  const { partner } = getAffiliatePartnerMeta(params.url);
+  const meta: Record<string, string | number | boolean> = {
+    partner,
+    placement: params.placement.slice(0, 80),
+  };
+  if (params.destination) {
+    meta["destination"] = params.destination.slice(0, 120);
+  }
+  const cleanTripId =
+    params.tripId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.tripId)
+      ? params.tripId
+      : null;
+  trackStep("clique_afiliado", { tripId: cleanTripId, meta });
 }

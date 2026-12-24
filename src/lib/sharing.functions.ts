@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { sanitizeSharedItinerary } from "@/lib/itinerary";
+import { isItineraryMessage, sanitizeSharedItinerary } from "@/lib/itinerary";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type SharedTrip = {
@@ -26,14 +26,37 @@ export const enableSharing = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!trip) throw new Error("Viagem não encontrada");
-    if (!trip.itinerary_content) {
+
+    let itineraryContent = trip.itinerary_content;
+    if (!itineraryContent) {
+      // Evita condição de corrida quando a pessoa clica em "Enviar no WhatsApp"
+      // no mesmo segundo em que o roteiro acabou de chegar no chat.
+      const { data: msgs } = await context.supabase
+        .from("messages")
+        .select("role, content")
+        .eq("trip_id", data.tripId)
+        .eq("role", "assistant")
+        .order("created_at", { ascending: false })
+        .limit(10);
+      const latestItinerary = (msgs ?? []).find((m) => isItineraryMessage(m.content));
+      if (latestItinerary) {
+        itineraryContent = sanitizeSharedItinerary(latestItinerary.content);
+      }
+    }
+
+    if (!itineraryContent) {
       throw new Error("Essa viagem ainda não tem um roteiro final para compartilhar.");
     }
 
     const token = trip.share_token ?? crypto.randomUUID();
     const { error: updateError } = await context.supabase
       .from("trips")
-      .update({ share_token: token, share_enabled: true })
+      .update({
+        share_token: token,
+        share_enabled: true,
+        status: "finalizada",
+        itinerary_content: sanitizeSharedItinerary(itineraryContent),
+      })
       .eq("id", data.tripId);
     if (updateError) throw new Error(updateError.message);
 

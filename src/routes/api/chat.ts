@@ -112,11 +112,11 @@ export const Route = createFileRoute("/api/chat")({
           .order("id", { ascending: true });
         if (historyError) return json({ error: historyError.message }, 500);
 
-        // Pesquisa na web uma unica vez por viagem (quando ja ha cidades
-        // definidas) e guarda no perfil; o contexto da Luna inclui o resultado.
+        // Pesquisa na web uma unica vez por viagem (assim que houver cidades
+        // especificas definidas, sem queimar a busca num continente amplo como "Europa").
         let profile = (trip.profile ?? {}) as unknown as Record<string, unknown>;
         if (profile["__research"] === undefined) {
-          const places = researchPlaces(profile, trip.destination);
+          const places = researchPlaces(profile, trip.destination, body.message);
           if (places.length > 0) {
             const when = String(profile["dates"] ?? profile["trip_duration"] ?? "");
             const origin = String(profile["origin"] ?? trip.origin ?? "");
@@ -203,7 +203,7 @@ export const Route = createFileRoute("/api/chat")({
           const retryDelaysMs = [1000, 2500, 5000];
           let res = await callGemini(conversation);
           let attempt = 0;
-          while (res.status >= 500 && attempt < retryDelaysMs.length) {
+          while ((res.status === 429 || res.status >= 500) && attempt < retryDelaysMs.length) {
             const bodyText = await res
               .clone()
               .text()
@@ -350,17 +350,18 @@ REGRAS:
    - Essencial = seguro viagem, câmbio/dinheiro, voltagem, idioma, fuso horário, telefone de emergência. Ex.: "**Seguro viagem:** recomendado, com cobertura para aventura. / **Dinheiro:** leve R$ 300 em espécie. / **Voltagem:** 127V. / **Fuso:** igual a Brasília. / **Emergência:** 190 e 192."
    - Recomendações = mala conforme o clima, costumes locais, segurança específica do destino. Ex.: "**Mala:** roupas de secagem rápida e corta-vento. / **Costumes:** guias credenciados são exigidos nas trilhas. / **Segurança:** não entre nos poços com protetor solar."
    - Dicas Finais = economia e otimização da viagem. Ex.: "**Compre os voos com 2 a 3 meses de antecedência.** / **Feche os passeios em pacote** para baratear. / **Prefira pousada com café da manhã incluso.**"
-5. DOMÍNIOS PERMITIDOS em "Links para Reservas" — os ÚNICOS links aceitos são exatamente estes, dois ou três por grupo aplicável, e SEMPRE inclua os grupos "### Seguro Viagem", "### Chip e Internet" e "### Transfer" (além dos grupos de transporte/hospedagem/passeios aplicáveis):
+5. DOMÍNIOS PERMITIDOS em "Links para Reservas" — os ÚNICOS links aceitos são exatamente estes para cada grupo aplicável, e SEMPRE inclua os grupos "### Seguro Viagem", "### Chip e Internet" e "### Transfer e Guarda-Volumes" (além dos grupos de transporte/hospedagem/passeios aplicáveis):
    - Voos: [Kayak Voos](https://www.kayak.com.br/flights), [Passagens Promo](https://www.passagenspromo.com.br/), [Skyscanner](https://www.skyscanner.com.br/), [Google Flights](https://www.google.com/travel/flights?q=voos%20de%20{ORIGEM}%20para%20{DESTINO}%20em%20{DATA}) e [AirHelp · Direitos em voo atrasado/cancelado](https://www.airhelp.com/pt-br/)
    - Trem (quando houver trem na Europa/EUA): [Omio](https://www.omio.com.br/)
+   - Ferry (quando houver ilhas ou travessias costeiras como Grécia, Costa Amalfitana/Capri, Croácia, Baleares): [Ferryhopper · Ferries e Travessias](https://www.ferryhopper.com/pt/)
    - Ônibus: [ClickBus](https://www.clickbus.com.br/) (sempre só a home, sem tentar completar — o ClickBus exige o terminal exato, que não dá pra adivinhar) e [Buser](https://www.buser.com.br/onibus/{ORIGEM_SLUG}/{DESTINO_SLUG}?ida={DATA_IDA}) — {ORIGEM_SLUG}/{DESTINO_SLUG} são cidade+UF em minúsculas com hífen (ex.: "sao-paulo-sp"), {DATA_IDA} é a data real de ida (AAAA-MM-DD)
    - Carro Alugado: [Kayak Carros](https://www.kayak.com.br/cars), [Rentcars](https://www.rentcars.com/) e [Discover Cars](https://www.discovercars.com/)
    - Hospedagem: [Booking.com](https://www.booking.com/searchresults.pt-br.html?ss={NOME_HOSPEDAGEM}%2C%20{CIDADE}&checkin={DATA_CHECKIN}&checkout={DATA_CHECKOUT}) e [Vrbo · Casas e Apartamentos](https://www.vrbo.com/pt-br/search?destination={CIDADE}&d1={DATA_CHECKIN}&d2={DATA_CHECKOUT})
-   - Passeios: [GetYourGuide](https://www.getyourguide.com/s/?q={NOME_PASSEIO}%2C%20{CIDADE}), [Viator](https://www.viator.com/searchResults/all?text={NOME_PASSEIO}%2C%20{CIDADE}), [Tiqets](https://www.tiqets.com/pt/) e [Civitatis](https://www.civitatis.com/pt/) — Tiqets e Civitatis são SEMPRE só a página inicial, sem parâmetro
+   - Passeios: [GetYourGuide](https://www.getyourguide.com/s/?q={NOME_PASSEIO}%2C%20{CIDADE}), [Viator](https://www.viator.com/searchResults/all?text={NOME_PASSEIO}%2C%20{CIDADE}), [Klook · Parques, Ásia e Experiências](https://www.klook.com/pt-BR/), [Tiqets](https://www.tiqets.com/pt/) e [Civitatis](https://www.civitatis.com/pt/) — Klook, Tiqets e Civitatis são SEMPRE só a página inicial, sem parâmetro
    - Seguro Viagem: [Real Seguro Viagem](https://www.seguroviagem.srv.br/) e [Seguros Promo](https://www.segurospromo.com.br/)
    - Chip e Internet: [Airalo](https://www.airalo.com/{PAIS_SLUG}-esim) ({PAIS_SLUG} = país em inglês minúsculo com hífen; se dentro do Brasil, use https://www.airalo.com/ sem slug) e [Holafly · eSIM Dados Ilimitados](https://esim.holafly.com/pt/)
    - Câmbio e Conta Global (em viagens internacionais): [Wise](https://wise.com/br/) e [Nomad](https://www.nomadglobal.com/)
-   - Transfer: [Kiwitaxi](https://www.kiwitaxi.com/)
+   - Transfer e Guarda-Volumes: [Kiwitaxi · Transfer Aeroporto](https://www.kiwitaxi.com/), [Welcome Pickups · Transfer Receptivo](https://www.welcomepickups.com/), [Radical Storage · Guarda-Volumes de Malas](https://radicalstorage.com/pt) e [Bounce / Nannybag · Guarda-Volumes](https://pt.bounce.com/)
    NUNCA use um domínio fora dessa lista, mesmo que uma agência/empresa específica tenha sido mencionada em texto na conversa — o link sempre vai para um dos domínios acima.
 
 Responda somente com o roteiro reformatado.`;

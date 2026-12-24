@@ -14,19 +14,6 @@ function normalizeQuery(query: string): string {
   return query.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-function loremflickrFallback(query: string): string {
-  const keywords = query
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z, ]/g, "")
-    .split(/[, ]+/)
-    .filter(Boolean)
-    .slice(0, 3)
-    .join(",")
-    .toLowerCase();
-  return `https://loremflickr.com/640/400/${keywords || "travel"}`;
-}
-
 type PlaceLookup = { photoUrl: string; placeId: string; lat: number | null; lng: number | null };
 
 async function fetchFromGoogle(query: string, apiKey: string): Promise<PlaceLookup | null> {
@@ -96,7 +83,9 @@ async function resolveOne(rawQuery: string): Promise<string> {
       .select("photo_url")
       .eq("query", cacheKey)
       .maybeSingle();
-    if (cached?.photo_url) return cached.photo_url;
+    if (cached?.photo_url && !/loremflickr\.com/i.test(cached.photo_url)) {
+      return cached.photo_url;
+    }
 
     try {
       const result = await fetchFromGoogle(query, apiKey);
@@ -114,18 +103,17 @@ async function resolveOne(rawQuery: string): Promise<string> {
         return result.photoUrl;
       }
     } catch {
-      // silencioso: cai no fallback abaixo
+      // silencioso: sem foto confirmada, exibe card editorial sem imagem falsa
     }
   }
 
-  return loremflickrFallback(query);
+  return "";
 }
 
 // Troca cada marcador {{FOTO: Nome do Lugar, Cidade}} do roteiro por uma
-// imagem markdown de verdade — com foto real do Google quando a busca
-// funciona, ou a foto genérica por palavra-chave de antes quando não
-// funciona (chave ausente, lugar não encontrado, erro de rede etc.). O
-// roteiro NUNCA fica sem imagem por causa disso.
+// imagem markdown apenas quando há foto real verificada do local no Google
+// Places. Quando não há foto confirmada, remove o marcador de forma limpa em
+// vez de exibir foto aleatória de outro lugar.
 export async function resolvePlacePhotos(content: string): Promise<string> {
   const matches = Array.from(content.matchAll(FOTO_MARKER));
   if (matches.length === 0) return content;
@@ -138,11 +126,13 @@ export async function resolvePlacePhotos(content: string): Promise<string> {
     }),
   );
 
-  return content.replace(FOTO_MARKER, (_match, name: string) => {
-    const trimmed = name.trim();
-    const url = resolved.get(trimmed) ?? loremflickrFallback(trimmed);
-    return `![${trimmed}](${url})`;
-  });
+  return content
+    .replace(FOTO_MARKER, (_match, name: string) => {
+      const trimmed = name.trim();
+      const url = resolved.get(trimmed) ?? "";
+      return url ? `![${trimmed}](${url})` : "";
+    })
+    .replace(/\n{3,}/g, "\n\n");
 }
 
 const LOCAL_MARKER = /\{\{LOCAL:\s*([^}]+)\}\}/g;

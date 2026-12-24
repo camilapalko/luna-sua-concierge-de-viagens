@@ -119,6 +119,20 @@ function activityKind(line: string): ItineraryActivity["kind"] {
   return "outro";
 }
 
+const GENERIC_BOLD_LABEL =
+  /^(manh[aã]|tarde|noite|almo[cç]o|jantar|caf[eé]\s+da\s+manh[aã]|dia\s*\d+|op[cç][aã]o|dica|nota|importante|aten[cç][aã]o|hor[aá]rio|pre[cç]o|valor|custo|dura[cç][aã]o|transporte|deslocamento|check-?in|check-?out|chegada|partida|retorno|livre)$/i;
+
+function extractBoldPlacesFromLine(line: string): string[] {
+  const out: string[] = [];
+  for (const m of line.matchAll(/\*\*([^*]{3,65})\*\*/g)) {
+    const candidate = (m[1] ?? "").replace(/[:.,;!?]+$/, "").trim();
+    if (!candidate || GENERIC_BOLD_LABEL.test(candidate)) continue;
+    if (/^R\$\s*\d|^\d{1,2}h\d{0,2}$/i.test(candidate)) continue;
+    if (!out.includes(candidate)) out.push(candidate);
+  }
+  return out;
+}
+
 function parseDays(body: string): ItineraryDay[] {
   const chunks = body.split(/^###\s+/m).slice(1);
   return chunks.map((chunk) => {
@@ -130,14 +144,18 @@ function parseDays(body: string): ItineraryDay[] {
       .map((line) => line.trim())
       .filter((line) => line.startsWith("-") || line.startsWith("*"))
       .map((line) => {
-        const places = Array.from(line.matchAll(/\{\{\s*LOCAL\s*:\s*([^}]*?)\s*\}\}/gi))
+        const kind = activityKind(line);
+        const explicitPlaces = Array.from(line.matchAll(/\{\{\s*LOCAL\s*:\s*([^}]*?)\s*\}\}/gi))
           .map((m) => m[1]?.trim() ?? "")
           .filter(Boolean);
-        // Cada marcador vira o NOME do lugar no texto exibido (antes eles eram
-        // apagados, o que deixava buracos do tipo "caminhada pelo ."). Usamos
-        // uma regex nova a cada linha porque regex global guarda lastIndex e,
-        // reutilizada entre matchAll/replace, pulava ocorrências — era isso que
-        // deixava o segundo {{LOCAL: ...}} da mesma linha visível como texto cru.
+        // Se a IA esqueceu o {{LOCAL: ...}} em um passeio ou restaurante com
+        // nome destacado em **negrito**, aproveita esse nome para montar a rota no mapa.
+        const places =
+          explicitPlaces.length > 0
+            ? explicitPlaces
+            : kind === "passeio" || kind === "refeicao"
+              ? extractBoldPlacesFromLine(line).slice(0, 1)
+              : [];
         const text = line
           .replace(/^[-*]\s*/, "")
           .replace(/\[(voo|refei[cç][aã]o|passeio|transporte|hospedagem)\]\s*/i, "")
@@ -147,7 +165,7 @@ function parseDays(body: string): ItineraryDay[] {
           .replace(/\s+([.,;:!?])/g, "$1")
           .replace(/\s{2,}/g, " ")
           .trim();
-        return { kind: activityKind(line), text, places };
+        return { kind, text, places };
       })
       .filter((a) => a.text.length > 0);
     return { title, activities };
@@ -194,13 +212,13 @@ export function parseItinerary(content: string): Itinerary {
     restaurantes: pick(sections, ["restaurante"]),
     links: pick(sections, ["links"]),
     linksVoos: pick(linkGroups, ["voo"]),
-    linksTransporte: pickAll(linkGroups, ["voo", "onibus", "trem", "carro"]),
+    linksTransporte: pickAll(linkGroups, ["voo", "onibus", "trem", "ferry", "barco", "carro"]),
     linksHospedagem: pick(linkGroups, ["hosped"]),
     linksPasseios: pick(linkGroups, ["passeio"]),
     linksSeguro: pick(linkGroups, ["seguro"]),
     linksChip: pick(linkGroups, ["chip", "internet", "esim"]),
     linksCambio: pick(linkGroups, ["cambio", "conta global", "moeda"]),
-    linksTransfer: pick(linkGroups, ["transfer"]),
+    linksTransfer: pickAll(linkGroups, ["transfer", "guarda", "bagagem", "mala"]),
     checklist: parseChecklist(pick(sections, ["checklist"])),
     essencial: pick(sections, ["essencial"]),
     recomendacoes: pick(sections, ["recomenda"]),
@@ -243,6 +261,15 @@ const ALLOWED_LINK_DOMAINS = [
   "holafly.com",
   "airhelp.com",
   "kiwitaxi.com",
+  "welcomepickups.com",
+  "radicalstorage.com",
+  "bounce.com",
+  "usebounce.com",
+  "nannybag.com",
+  "ferryhopper.com",
+  "klook.com",
+  "amazon.com.br",
+  "amzn.to",
   "civitatis.com",
   // Redirecionadores oficiais dos programas de afiliados da Luna
   "stay22.com",
@@ -269,7 +296,7 @@ export function isAllowedLinkUrl(rawUrl: string): boolean {
   );
 }
 
-const ALLOWED_IMAGE_DOMAINS = ["supabase.co", "loremflickr.com"];
+const ALLOWED_IMAGE_DOMAINS = ["supabase.co"];
 
 export function isAllowedImageUrl(rawUrl: string): boolean {
   try {
@@ -426,6 +453,61 @@ export function extractLinks(body: string): Array<{ label: string; url: string }
     match = regex.exec(body);
   }
   return links;
+}
+
+const BROAD_REGION_DESTINATION =
+  /\b(europa|nordeste|sul\s+do\s+brasil|sudeste|centro-oeste|norte\s+do\s+brasil|am[eé]rica|caribe|[aá]sia|[aá]frica|oceania|oriente\s+m[eé]dio|brasil|mundo|internacional)\b/i;
+
+export function isMacroRegionDestination(destination?: string): boolean {
+  if (!destination) return false;
+  return BROAD_REGION_DESTINATION.test(destination.trim());
+}
+
+function stripParentheticalDateNotes(raw: string): string {
+  return raw
+    .replace(
+      /\s*\((?:[^)]*\d{1,2}\/\d{1,2}[^)]*|[^)]*\b(?:noites?|dias?|di[aá]rias?|check-?in|check-?out)\b[^)]*)\)\s*/gi,
+      " ",
+    )
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+// Extrai nomes de lugares de uma seção (tanto de imagens ![Nome](url) quanto
+// de itens de lista - **Nome do Hotel/Restaurante** quando não há foto),
+// ignorando cabeçalhos ### **Cidade (datas)** para nunca poluir as rotas.
+export function extractSectionPlaceNames(body: string, destinationFallback?: string): string[] {
+  const names: string[] = [];
+  const shouldQualify =
+    Boolean(destinationFallback) && !isMacroRegionDestination(destinationFallback);
+
+  const pushUnique = (raw: string) => {
+    const clean = stripParentheticalDateNotes(raw)
+      .replace(/[:.,;!?]+$/, "")
+      .trim();
+    if (!clean || GENERIC_BOLD_LABEL.test(clean)) return;
+    if (/^(cidade|trecho|localiza[cç][aã]o|bairro|di[aá]ria|faixa|estilo|per[ií]odo)/i.test(clean))
+      return;
+    const qualified =
+      shouldQualify && destinationFallback && !clean.includes(",")
+        ? `${clean}, ${destinationFallback}`
+        : clean;
+    if (!names.includes(qualified)) names.push(qualified);
+  };
+
+  for (const imgName of extractImageNames(body)) {
+    pushUnique(imgName);
+  }
+  // Prioriza itens em lista (- **Hotel X** / * **Restaurante Y**), pulando ### **Cidade (10/12 a 13/12)**
+  for (const m of body.matchAll(/(?:^|\n)\s*[-*]\s+\*\*([^*]{3,70})\*\*/g)) {
+    if (m[1]) pushUnique(m[1]);
+  }
+  if (names.length === 0) {
+    for (const m of body.matchAll(/(?:^|\n)(?!\s*#)\s*\*\*([^*]{3,70})\*\*/g)) {
+      if (m[1]) pushUnique(m[1]);
+    }
+  }
+  return names;
 }
 
 // Extrai os nomes (texto alt) de cada imagem markdown ![nome](url) de um

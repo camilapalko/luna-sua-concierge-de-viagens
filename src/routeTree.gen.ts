@@ -18,6 +18,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as DestinosIndexRouteImport } from './routes/destinos/index'
+import { Route as DestinosSlugRouteImport } from './routes/destinos/$slug'
 import { Route as MinhasViagensIndexRouteImport } from './routes/minhas-viagens/index'
 import { Route as MinhasViagensTripIdRouteImport } from './routes/minhas-viagens/$tripId'
 import { Route as RoteiroTokenRouteImport } from './routes/roteiro/$token'
@@ -67,6 +69,16 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DestinosIndexRoute = DestinosIndexRouteImport.update({
+  id: '/destinos/',
+  path: '/destinos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DestinosSlugRoute = DestinosSlugRouteImport.update({
+  id: '/destinos/$slug',
+  path: '/destinos/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MinhasViagensIndexRoute = MinhasViagensIndexRouteImport.update({
   id: '/minhas-viagens/',
   path: '/minhas-viagens/',
@@ -93,8 +105,10 @@ export interface FileRoutesByFullPath {
   '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/destinos/$slug': typeof DestinosSlugRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
+  '/destinos/': typeof DestinosIndexRoute
   '/minhas-viagens/': typeof MinhasViagensIndexRoute
 }
 export interface FileRoutesByTo {
@@ -107,8 +121,10 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/destinos/$slug': typeof DestinosSlugRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
+  '/destinos': typeof DestinosIndexRoute
   '/minhas-viagens': typeof MinhasViagensIndexRoute
 }
 export interface FileRoutesById {
@@ -122,8 +138,10 @@ export interface FileRoutesById {
   '/termos': typeof TermosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/health': typeof ApiHealthRoute
+  '/destinos/$slug': typeof DestinosSlugRoute
   '/minhas-viagens/$tripId': typeof MinhasViagensTripIdRoute
   '/roteiro/$token': typeof RoteiroTokenRoute
+  '/destinos/': typeof DestinosIndexRoute
   '/minhas-viagens/': typeof MinhasViagensIndexRoute
 }
 export interface FileRouteTypes {
@@ -138,8 +156,10 @@ export interface FileRouteTypes {
     | '/termos'
     | '/api/chat'
     | '/api/health'
+    | '/destinos/$slug'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
+    | '/destinos/'
     | '/minhas-viagens/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -152,8 +172,10 @@ export interface FileRouteTypes {
     | '/termos'
     | '/api/chat'
     | '/api/health'
+    | '/destinos/$slug'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
+    | '/destinos'
     | '/minhas-viagens'
   id:
     | '__root__'
@@ -166,8 +188,10 @@ export interface FileRouteTypes {
     | '/termos'
     | '/api/chat'
     | '/api/health'
+    | '/destinos/$slug'
     | '/minhas-viagens/$tripId'
     | '/roteiro/$token'
+    | '/destinos/'
     | '/minhas-viagens/'
   fileRoutesById: FileRoutesById
 }
@@ -181,8 +205,10 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  DestinosSlugRoute: typeof DestinosSlugRoute
   MinhasViagensTripIdRoute: typeof MinhasViagensTripIdRoute
   RoteiroTokenRoute: typeof RoteiroTokenRoute
+  DestinosIndexRoute: typeof DestinosIndexRoute
   MinhasViagensIndexRoute: typeof MinhasViagensIndexRoute
 }
 
@@ -251,6 +277,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/destinos/': {
+      id: '/destinos/'
+      path: '/destinos'
+      fullPath: '/destinos/'
+      preLoaderRoute: typeof DestinosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/destinos/$slug': {
+      id: '/destinos/$slug'
+      path: '/destinos/$slug'
+      fullPath: '/destinos/$slug'
+      preLoaderRoute: typeof DestinosSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/minhas-viagens/': {
       id: '/minhas-viagens/'
       path: '/minhas-viagens'
@@ -285,8 +325,10 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   ApiChatRoute: ApiChatRoute,
   ApiHealthRoute: ApiHealthRoute,
+  DestinosSlugRoute: DestinosSlugRoute,
   MinhasViagensTripIdRoute: MinhasViagensTripIdRoute,
   RoteiroTokenRoute: RoteiroTokenRoute,
+  DestinosIndexRoute: DestinosIndexRoute,
   MinhasViagensIndexRoute: MinhasViagensIndexRoute,
 }
 export const routeTree = rootRouteImport

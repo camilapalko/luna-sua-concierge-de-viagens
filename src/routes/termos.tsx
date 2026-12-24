@@ -15,7 +15,7 @@ export const Route = createFileRoute("/termos")({
 // RASCUNHO: revisar com um profissional antes de considerar definitivo.
 function Termos() {
   return (
-    <LegalPage title="Termos de uso" updated="novembro de 2026">
+    <LegalPage title="Termos de uso" updated="dezembro de 2026">
       <section>
         <h2>O que a Luna é</h2>
         <p>

@@ -10,11 +10,44 @@ import { GEMINI_MODEL } from "@/lib/ai-config";
 const MODEL = GEMINI_MODEL;
 
 const IGNORED_SPECIFICS = ["Pode montar a rota pra mim", "Já sei quais lugares quero visitar"];
-const IGNORED_DESTINATIONS = ["", "Destino a definir", "Nova viagem"];
+const BROAD_OR_EMPTY_DESTINATIONS = new Set([
+  "",
+  "destino a definir",
+  "nova viagem",
+  "europa",
+  "brasil",
+  "nordeste",
+  "nordeste brasileiro",
+  "sul do brasil",
+  "america do sul",
+  "america do norte",
+  "america central",
+  "estados unidos",
+  "eua",
+  "asia",
+  "sudeste asiatico",
+  "africa",
+  "oceania",
+  "caribe",
+  "oriente medio",
+  "mediterraneo",
+  "mundo",
+  "internacional",
+]);
+
+function isBroadOrEmpty(value: string): boolean {
+  const norm = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  return !norm || BROAD_OR_EMPTY_DESTINATIONS.has(norm);
+}
 
 export function researchPlaces(
   profile: Record<string, unknown>,
   fallbackDestination?: string,
+  latestUserMessage?: string,
 ): string[] {
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const route = str(profile["route_choice"]);
@@ -23,12 +56,35 @@ export function researchPlaces(
   const raw =
     route ||
     (IGNORED_SPECIFICS.includes(specifics) ? "" : specifics) ||
-    (IGNORED_DESTINATIONS.includes(dest) ? "" : dest);
-  return raw
+    (isBroadOrEmpty(dest) ? "" : dest);
+
+  const fromProfile = raw
     .split(/\s*(?:\+|,|;|\be\b|\/)\s*/i)
     .map((c) => c.trim())
-    .filter(Boolean)
+    .filter((c) => Boolean(c) && !isBroadOrEmpty(c))
     .slice(0, 3);
+
+  if (fromProfile.length > 0) return fromProfile;
+
+  // Se o destino inicial era amplo (ex.: "Europa") e o usuário acabou de dizer
+  // as cidades na mensagem atual (curta e direta, ex.: "Roma e Florença"),
+  // aproveita essa resposta para disparar a pesquisa web na hora certa.
+  const msg = (latestUserMessage ?? "").trim();
+  if (
+    msg.length >= 3 &&
+    msg.length <= 90 &&
+    !msg.startsWith("Aqui está o meu perfil de viagem:") &&
+    !/^(sim|n[aã]o|ok|pode|quero|prefiro|tanto faz)\b/i.test(msg)
+  ) {
+    const candidates = msg
+      .split(/\s*(?:\+|,|;|\be\b|\/)\s*/i)
+      .map((c) => c.replace(/[.!?]+$/, "").trim())
+      .filter((c) => c.length >= 3 && c.length <= 40 && !isBroadOrEmpty(c))
+      .slice(0, 3);
+    if (candidates.length > 0) return candidates;
+  }
+
+  return [];
 }
 
 export type ResearchContext = {
