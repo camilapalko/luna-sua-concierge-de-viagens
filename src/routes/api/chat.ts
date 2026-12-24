@@ -106,11 +106,11 @@ export const Route = createFileRoute("/api/chat")({
           .order("id", { ascending: true });
         if (historyError) return json({ error: historyError.message }, 500);
 
-        // Pesquisa na web uma unica vez por viagem (quando ja ha cidades
-        // definidas) e guarda no perfil; o contexto da Luna inclui o resultado.
+        // Pesquisa na web uma unica vez por viagem (assim que houver cidades
+        // especificas definidas, sem queimar a busca num continente amplo como "Europa").
         let profile = (trip.profile ?? {}) as unknown as Record<string, unknown>;
         if (profile["__research"] === undefined) {
-          const places = researchPlaces(profile, trip.destination);
+          const places = researchPlaces(profile, trip.destination, body.message);
           if (places.length > 0) {
             const when = String(profile["dates"] ?? profile["trip_duration"] ?? "");
             const origin = String(profile["origin"] ?? trip.origin ?? "");
@@ -197,7 +197,7 @@ export const Route = createFileRoute("/api/chat")({
           const retryDelaysMs = [1000, 2500, 5000];
           let res = await callGemini(conversation);
           let attempt = 0;
-          while (res.status >= 500 && attempt < retryDelaysMs.length) {
+          while ((res.status === 429 || res.status >= 500) && attempt < retryDelaysMs.length) {
             const bodyText = await res
               .clone()
               .text()

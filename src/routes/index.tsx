@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { trackStep } from "@/lib/funnel";
@@ -100,8 +100,23 @@ const FAQ = [
 ];
 
 function Home() {
-  const { session } = useSession();
+  const { session, loading } = useSession();
+  const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
+
+  // Rede de segurança pós-OAuth: se a pessoa respondeu o questionário no /chat,
+  // fez login com Google e o provedor devolveu para "/" em vez de "/chat",
+  // retoma automaticamente a criação da viagem sem ela precisar clicar de novo.
+  useEffect(() => {
+    if (loading || !session) return;
+    try {
+      if (window.localStorage.getItem("luna:intake-pendente")) {
+        void navigate({ to: "/chat", replace: true });
+      }
+    } catch {
+      // ignora bloqueio de localStorage
+    }
+  }, [loading, session, navigate]);
   const heroCtaRef = useRef<HTMLDivElement>(null);
   const flightLineRef = useRef<SVGPathElement>(null);
   const flightPlaneRef = useRef<HTMLDivElement>(null);

@@ -140,9 +140,9 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     placeholder: "Ex: R$ 8.000",
     suggestions: [
       "Até R$ 3.000",
-      "R$ 3.000 – R$ 6.000",
-      "R$ 6.000 – R$ 10.000",
-      "R$ 10.000 – R$ 20.000",
+      "R$ 3.000 a R$ 6.000",
+      "R$ 6.000 a R$ 10.000",
+      "R$ 10.000 a R$ 20.000",
       "Acima de R$ 20.000",
     ],
   },
@@ -162,6 +162,17 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     ],
   },
   {
+    id: "route_choice",
+    label: "Rota",
+    prompt: "Pensei em algumas ideias de rota pra você. Qual combina mais? (ou escreva a sua)",
+    type: "text",
+    placeholder: "Ex: Lisboa e Porto",
+    suggestions: [],
+    // Aparece logo após interesses sempre que a pessoa pediu pra Luna montar a
+    // rota (mesmo se ela depois escolher "Já pode montar" nos detalhes).
+    skip: (a) => a["destination_specifics"] !== "Pode montar a rota pra mim",
+  },
+  {
     id: "details_choice",
     label: "Detalhes",
     // Divide o questionario em duas partes: o essencial acima e os detalhes
@@ -177,7 +188,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     label: "Flexibilidade de datas",
     prompt: "Suas datas são flexíveis?",
     type: "single",
-    options: ["Datas fixas", "Flexível 1–3 dias", "Flexível 1 semana", "Bem flexível"],
+    options: ["Datas fixas", "Flexível 1 a 3 dias", "Flexível 1 semana", "Bem flexível"],
     // Não faz sentido perguntar se as datas são flexíveis quando a pessoa
     // ainda nem escolheu quando vai viajar — essa pergunta só importa depois
     // que já existe uma data de referência para ser (in)flexível em torno dela.
@@ -257,18 +268,6 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     type: "single",
     options: ["Relaxado", "Moderado", "Intenso"],
     skip: skipDetails,
-  },
-  {
-    id: "route_choice",
-    label: "Rota",
-    prompt: "Pensei em algumas ideias de rota pra você. Qual combina mais? (ou escreva a sua)",
-    type: "text",
-    placeholder: "Ex: Lisboa e Porto",
-    suggestions: [],
-    // So aparece quando a pessoa pediu pra Luna montar a rota. As opcoes sao
-    // geradas na hora (ver suggestRoutes); se o destino ja for uma cidade
-    // unica, a propria tela responde sozinha com o destino e segue.
-    skip: (a) => skipDetails(a) || a["destination_specifics"] !== "Pode montar a rota pra mim",
   },
   {
     id: "dietary_restrictions",
@@ -368,7 +367,7 @@ export function previousQuestionIndex(answers: Answers, from: number): number {
 }
 
 export function formatAnswer(value: string | string[] | undefined): string {
-  if (!value) return "—";
+  if (!value) return "Não informado";
   return Array.isArray(value) ? value.join(", ") : value;
 }
 
