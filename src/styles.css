@@ -410,3 +410,21 @@
   font-family: var(--font-sans);
   font-weight: 400;
 }
+
+
+/* Celular: amplia a área de toque de botões pequenos (mínimo recomendado de
+   44px) sem mudar o layout, usando uma área invisível ao redor. */
+@media (pointer: coarse) {
+  button,
+  [role="tab"],
+  [role="button"] {
+    position: relative;
+  }
+  button::after,
+  [role="tab"]::after,
+  [role="button"]::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}
