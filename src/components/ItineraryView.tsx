@@ -12,6 +12,7 @@ import {
   Luggage,
   Download,
   CalendarPlus,
+  Wallet,
   Loader2,
   Pencil,
   ArrowUp,
@@ -31,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { TripMap } from "@/components/TripMap";
 import { downloadItineraryPdf } from "@/lib/itinerary-pdf";
 import { downloadItineraryIcs } from "@/lib/itinerary-ics";
+import { estimateItineraryBudget, formatBrl } from "@/lib/itinerary-budget";
 import { toast } from "sonner";
 import {
   extractImageNames,
@@ -478,6 +480,7 @@ export function ItineraryView({
       extractSuggestedHotelActions(itinerary.hospedagem, itinerary.linksHospedagem, destination),
     [itinerary.hospedagem, itinerary.linksHospedagem, destination],
   );
+  const budgetSummary = useMemo(() => estimateItineraryBudget(itinerary), [itinerary]);
   return (
     <div className="space-y-6">
       <header className="luna-itinerary-reveal rounded-2xl border border-[#C9A84C]/30 bg-gradient-to-br from-primary/12 via-secondary/45 to-accent/35 p-6">
@@ -504,6 +507,37 @@ export function ItineraryView({
 
       {destination && (
         <TripMap destination={destination} overviewNames={overviewNames} days={dayMapEntries} />
+      )}
+
+      {budgetSummary && (
+        <section className="card-luna border-[#C9A84C]/35 bg-[#F9F5EF]/60 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 font-display text-xl font-normal">
+              <Wallet className="size-4 text-[#C9A84C]" /> Panorama de valores citados no roteiro
+            </h3>
+            <span className="text-xs text-muted-foreground">
+              Estimativas sujeitas à disponibilidade na reserva
+            </span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {budgetSummary.categories.map((cat) => (
+              <div
+                key={cat.label}
+                className="rounded-xl border border-[#C9A84C]/25 bg-background/80 p-3.5"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-sm text-foreground">{cat.label}</p>
+                  <p className="shrink-0 text-sm text-primary">
+                    {cat.min === cat.max
+                      ? formatBrl(cat.min)
+                      : `${formatBrl(cat.min)} a ${formatBrl(cat.max)}`}
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{cat.note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       <Accordion type="multiple" defaultValue={["docs"]} className="card-luna px-5">

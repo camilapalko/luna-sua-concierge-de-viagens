@@ -278,7 +278,7 @@ export function isAllowedLinkUrl(rawUrl: string): boolean {
   );
 }
 
-const ALLOWED_IMAGE_DOMAINS = ["supabase.co", "loremflickr.com"];
+const ALLOWED_IMAGE_DOMAINS = ["supabase.co"];
 
 export function isAllowedImageUrl(rawUrl: string): boolean {
   try {

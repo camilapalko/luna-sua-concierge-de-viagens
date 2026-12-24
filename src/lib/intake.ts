@@ -84,8 +84,8 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     prompt:
       "Já tem cidades ou regiões específicas em mente dentro desse destino, ou prefere que eu monte a rota?",
     type: "text",
-    placeholder: "Ex: Roma, Florença e Veneza",
-    suggestions: ["Pode montar a rota pra mim", "Já sei quais lugares quero visitar"],
+    placeholder: "Digite as cidades (ex: Roma, Florença e Veneza)",
+    suggestions: ["Pode montar a rota pra mim"],
   },
   {
     id: "dates",

@@ -13,6 +13,12 @@ export function SiteFooter() {
       </div>
       <nav aria-label="Rodapé" className="mt-2 flex flex-wrap items-center justify-center gap-5">
         <Link
+          to="/destinos"
+          className="inline-flex min-h-11 items-center underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Guias de destinos
+        </Link>
+        <Link
           to="/privacidade"
           className="inline-flex min-h-11 items-center underline-offset-4 hover:text-foreground hover:underline"
         >

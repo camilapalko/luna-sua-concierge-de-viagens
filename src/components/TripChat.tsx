@@ -28,14 +28,14 @@ type ChatMessage = Pick<MessageRow, "role" | "content"> & {
 // Respostas normais chegam bem antes disso; isso só aparece quando a Luna
 // está numa rodada de continuação automática (resposta grande, cortada pelo
 // limite de tokens do modelo) ou a API está mais lenta que o normal.
-const SLOW_RESPONSE_HINT_MS = 8000;
-// Mensagens que se alternam enquanto a Luna monta uma resposta demorada.
+const SLOW_RESPONSE_HINT_MS = 2800;
+// Etapas vivas exibidas enquanto a Luna pesquisa e estrutura a resposta.
 const WAIT_MESSAGES = [
-  "Roteiros grandes podem levar um pouco mais. Já estou nisso.",
-  "Organizando os dias da sua viagem…",
-  "Conferindo hospedagem, passeios e restaurantes…",
-  "Montando checklist e links de reserva…",
-  "Quase lá, só dando os últimos retoques…",
+  "Lendo suas preferências e contexto da viagem…",
+  "Pesquisando valores e referências atuais do destino…",
+  "Selecionando hospedagens, passeios e restaurantes no seu estilo…",
+  "Organizando a logística dos dias por proximidade e mapa…",
+  "Finalizando checklist e links oficiais de reserva…",
 ];
 
 // Cidades da viagem para o deslizar: a rota escolhida no questionario, ou os
@@ -122,7 +122,7 @@ export function TripChat({
       return;
     }
     const timer = setTimeout(() => setShowSlowHint(true), SLOW_RESPONSE_HINT_MS);
-    const ticker = setInterval(() => setWaitStep((step) => step + 1), 7000);
+    const ticker = setInterval(() => setWaitStep((step) => step + 1), 4200);
     return () => {
       clearTimeout(timer);
       clearInterval(ticker);
@@ -320,18 +320,35 @@ export function TripChat({
           />
         ))}
         {busy && (
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LunaAvatar skin={skin} size={36} working />
-              <span className="flex gap-1">
-                <Dot /> <Dot delay="150ms" /> <Dot delay="300ms" />
-              </span>
+          <div className="luna-step-enter flex items-start gap-3">
+            <LunaAvatar skin={skin} size={36} working className="mt-0.5" />
+            <div className="max-w-md flex-1 rounded-2xl border border-[#C9A84C]/35 bg-[#F9F5EF]/75 px-4 py-3 shadow-xs">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-foreground">
+                  {showSlowHint
+                    ? WAIT_MESSAGES[waitStep % WAIT_MESSAGES.length]
+                    : "Luna está preparando sua resposta…"}
+                </span>
+                <span className="flex shrink-0 gap-1">
+                  <Dot /> <Dot delay="150ms" /> <Dot delay="300ms" />
+                </span>
+              </div>
+              {showSlowHint && (
+                <div className="mt-2.5 flex items-center gap-1.5" aria-hidden="true">
+                  {WAIT_MESSAGES.map((_, idx) => {
+                    const activeStage = waitStep % WAIT_MESSAGES.length;
+                    return (
+                      <span
+                        key={idx}
+                        className={`h-1 flex-1 rounded-full transition-colors duration-500 ${
+                          idx <= activeStage ? "bg-[#C9A84C]" : "bg-border"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            {showSlowHint && (
-              <p className="ml-9 text-xs text-muted-foreground/80">
-                {WAIT_MESSAGES[waitStep % WAIT_MESSAGES.length]}
-              </p>
-            )}
           </div>
         )}
         <div ref={bottomRef} />
@@ -374,7 +391,9 @@ export function TripChat({
         {(swipeOpen || gate) && (
           <div className="mb-3">
             <SwipeFlow
-              cities={cities ?? [trip.destination]}
+              tripId={trip.id}
+              cities={cities}
+              broadDestination={trip.destination}
               interests={
                 Array.isArray(trip.profile?.["interests"])
                   ? (trip.profile["interests"] as string[])
