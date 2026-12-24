@@ -11,7 +11,7 @@ import { LunaLogo } from "@/components/LunaLogo";
 import { LunaAvatar } from "@/components/LunaAvatar";
 import { useLunaSkin, type SkinId } from "@/lib/luna-skins";
 import { SwipeFlow } from "@/components/SwipeFlow";
-import { isItineraryMessage, parseItinerary } from "@/lib/itinerary";
+import { isItineraryMessage, looksLikeItineraryAttempt, parseItinerary } from "@/lib/itinerary";
 import { supabase } from "@/integrations/supabase/client";
 import { upgradeTripToComplete } from "@/lib/trip-upsell.functions";
 import { updateTripStatus, type MessageRow, type TripRow } from "@/lib/trips.functions";
@@ -250,6 +250,14 @@ export function TripChat({
 
   const hasItinerary = firstItineraryIndex >= 0;
   const lastMessage = messages[messages.length - 1];
+  // A Luna tentou fechar a viagem, mas o texto não passou no formato oficial:
+  // em vez de deixar a pessoa sem saída, oferece gerar de novo com um toque.
+  const failedItinerary =
+    !!lastMessage &&
+    lastMessage.role === "assistant" &&
+    !lastMessage.error &&
+    !isItineraryMessage(lastMessage.content) &&
+    looksLikeItineraryAttempt(lastMessage.content);
   const quickOptions =
     lastMessage && lastMessage.role === "assistant" && !lastMessage.error
       ? splitOptions(lastMessage.content).options
@@ -432,6 +440,25 @@ export function TripChat({
               onCancel={() => finishSwipe([])}
               onDone={finishSwipe}
             />
+          </div>
+        )}
+        {!swipeOpen && !gate && !busy && failedItinerary && (
+          <div className="mb-3 rounded-2xl border border-[#C9A84C]/40 bg-[#F9F5EF]/80 p-4 text-sm">
+            <p className="font-medium text-foreground">Quase lá! Não consegui fechar o roteiro no formato certo.</p>
+            <p className="mt-1 text-muted-foreground">
+              Sem ele, o mapa, o PDF e os links de reserva não aparecem. Toque para eu gerar de novo.
+            </p>
+            <button
+              type="button"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground shadow-xs transition hover:opacity-90"
+              onClick={() =>
+                void send(
+                  "Monte agora o roteiro completo no formato final (cabeçalho e todas as seções), sem me fazer perguntas.",
+                )
+              }
+            >
+              <Sparkles className="size-4" /> Gerar o roteiro de novo
+            </button>
           </div>
         )}
         {!swipeOpen && !gate && !busy && quickOptions.length > 0 && (
