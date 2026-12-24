@@ -254,7 +254,8 @@
   background: linear-gradient(
     180deg,
     transparent 0%,
-    color-mix(in oklab, var(--serenity) 25%, var(--lavender)) 18%,
+    color-mix(in oklab, var(--lavender) 60%, var(--background)) 12%,
+    color-mix(in oklab, var(--serenity) 18%, var(--lavender)) 25%,
     color-mix(in oklab, var(--night) 70%, var(--serenity)) 43%,
     var(--night) 70%
   );
