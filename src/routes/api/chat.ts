@@ -109,7 +109,14 @@ export const Route = createFileRoute("/api/chat")({
         // Pesquisa na web uma unica vez por viagem (assim que houver cidades
         // especificas definidas, sem queimar a busca num continente amplo como "Europa").
         let profile = (trip.profile ?? {}) as unknown as Record<string, unknown>;
-        if (profile["__research"] === undefined) {
+        // A pesquisa na web leva até ~15s e só serve para fechar o roteiro (preços,
+        // avisos, fechamentos). Por isso fica fora das primeiras respostas do
+        // planejamento e roda quando há intenção clara de roteiro ou a conversa avançou.
+        const wantsFinal =
+          /roteiro|montar|monte|escolhi estas atra|pode seguir|fechado|confirm|finaliz|surpreend/i.test(
+            body.message ?? "",
+          ) || (history?.length ?? 0) >= 8;
+        if (profile["__research"] === undefined && wantsFinal) {
           const places = researchPlaces(profile, trip.destination, body.message);
           if (places.length > 0) {
             const when = String(profile["dates"] ?? profile["trip_duration"] ?? "");
@@ -358,10 +365,12 @@ REGRAS:
    - Transfer e Guarda-Volumes: [Kiwitaxi · Transfer Aeroporto](https://www.kiwitaxi.com/), [Welcome Pickups · Transfer Receptivo](https://www.welcomepickups.com/), [Radical Storage · Guarda-Volumes de Malas](https://radicalstorage.com/pt) e [Bounce / Nannybag · Guarda-Volumes](https://pt.bounce.com/)
    NUNCA use um domínio fora dessa lista, mesmo que uma agência/empresa específica tenha sido mencionada em texto na conversa — o link sempre vai para um dos domínios acima.
 
-REGRAS DE QUALIDADE (obrigatórias): (a) em Viagem Completa, o primeiro item do Dia 1 é um item [voo] de ida com companhia, duração aproximada e estimativa em R$ por pessoa (ida e volta), e o último item do último dia é um [voo] de volta; em Apenas Passeios não use [voo]. (b) Os links Kayak Voos e Skyscanner usam os códigos IATA da rota nos formatos indicados acima, sem os trechos de data quando as datas não estão definidas. (c) Se a soma estimada de voo, hospedagem, passeios e alimentação passar do orçamento por pessoa do perfil, o PRIMEIRO item de "Dicas Finais" é "**Atenção ao orçamento:**" com quanto passa e 2 ou 3 ajustes concretos. (d) No máximo 3 itens [passeio] por dia no ritmo Moderado (2 no Relaxado, 5 no Intenso); atrações escolhidas que não couberem vão para um item "**Ficaram de fora:**" em "Dicas Finais". (e) Nenhum travessão (— ou –) em nenhum texto; português do Brasil natural e nomes de lugares corretos. (f) Seguro viagem, visto e vacina só são "obrigatórios" se forem exigidos de brasileiros no destino: para brasileiros no espaço Schengen o seguro é recomendado, não exigido. Para destinos Schengen cite o EES (digitais e foto na primeira entrada) e diga que o ETIAS ainda não está em vigor e que a data deve ser conferida no site oficial da UE, sem inventar datas.
+REGRAS DE QUALIDADE (obrigatórias): (a) em Viagem Completa, o primeiro item do Dia 1 é um item [voo] de ida com companhia, duração aproximada e estimativa em R$ por pessoa (ida e volta), e o último item do último dia é um [voo] de volta; em Apenas Passeios não use [voo]. (b) Os links Kayak Voos e Skyscanner usam os códigos IATA da rota nos formatos indicados acima, sem os trechos de data quando as datas não estão definidas. (c) Se a soma estimada de voo, hospedagem, passeios e alimentação passar do orçamento por pessoa do perfil, o PRIMEIRO item de "Dicas Finais" é "**Atenção ao orçamento:**" com quanto passa e 2 ou 3 ajustes concretos. (d) No máximo 3 itens [passeio] por dia no ritmo Moderado (2 no Relaxado, 5 no Intenso); atrações escolhidas que não couberem vão para um item "**Ficaram de fora:**" em "Dicas Finais". (e) Nenhum travessão (— ou –) em nenhum texto; português do Brasil natural e nomes de lugares corretos. (f) Seguro viagem, visto e vacina só são "obrigatórios" se forem exigidos de brasileiros no destino: para brasileiros no espaço Schengen o seguro é recomendado, não exigido. Para destinos Schengen cite o EES (digitais e foto na primeira entrada) e diga que o ETIAS ainda não está em vigor e que a data deve ser conferida no site oficial da UE, sem inventar datas. (g) Em "Hospedagem Sugerida" liste SÓ a hospedagem escolhida na conversa, uma por cidade; se a pessoa não escolheu, liste uma única opção (a melhor para o perfil), nunca "A ou B". (h) O preço do voo usa a pesquisa web do perfil ("__research") quando houver; sem ela, use uma faixa conservadora (prefira o limite mais alto) e escreva que é estimativa sem consulta em tempo real. (i) Não use palavras em inglês entre parênteses ou em itálico (como pickpockets), salvo nomes próprios. (j) Em "Carro Alugado", o Discover Cars pode usar https://www.discovercars.com/{pais-em-ingles}/{cidade-em-ingles} em minúsculas com hífen (ex.: /portugal/lisbon, /france/paris) só se você tiver certeza do país e da cidade; senão use https://www.discovercars.com/.
 
 Responda somente com o roteiro reformatado.`;
 
+          // Até 2 tentativas de reescrita: se a primeira não passar na validação, tenta de novo.
+          for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
             const fixRes = await callGeminiWithRetry([
               ...conversation,
@@ -383,10 +392,12 @@ Responda somente com o roteiro reformatado.`;
                 hasRequiredItinerarySections(fixed)
               ) {
                 full = fixed;
+                break;
               }
             }
           } catch {
             // Falha silenciosa: melhor salvar o texto original do que travar a conversa.
+          }
           }
         }
 
