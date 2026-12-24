@@ -18,15 +18,16 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          meta: Json
+          meta: NonNullable<Json>
           session_id: string
           step: string
           trip_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           session_id: string
           step: string
           trip_id?: string | null
@@ -34,7 +35,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           session_id?: string
           step?: string
           trip_id?: string | null
@@ -57,6 +58,7 @@ export type Database = {
           role: string
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -91,6 +93,7 @@ export type Database = {
           photo_url: string | null
           query: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           google_place_id?: string | null
@@ -114,22 +117,23 @@ export type Database = {
       traveler_profiles: {
         Row: {
           created_at: string
-          defaults: Json
-          miles_programs: Json
+          defaults: NonNullable<Json>
+          miles_programs: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          defaults?: Json
-          miles_programs?: Json
+          defaults?: NonNullable<Json>
+          miles_programs?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
-          defaults?: Json
-          miles_programs?: Json
+          defaults?: NonNullable<Json>
+          miles_programs?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -142,7 +146,7 @@ export type Database = {
           id: string
           itinerary_content: string | null
           origin: string | null
-          profile: Json
+          profile: NonNullable<Json>
           share_enabled: boolean
           share_token: string | null
           status: Database["public"]["Enums"]["trip_status"]
@@ -150,13 +154,14 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           destination?: string
           id?: string
           itinerary_content?: string | null
           origin?: string | null
-          profile?: Json
+          profile?: NonNullable<Json>
           share_enabled?: boolean
           share_token?: string | null
           status?: Database["public"]["Enums"]["trip_status"]
@@ -170,7 +175,7 @@ export type Database = {
           id?: string
           itinerary_content?: string | null
           origin?: string | null
-          profile?: Json
+          profile?: NonNullable<Json>
           share_enabled?: boolean
           share_token?: string | null
           status?: Database["public"]["Enums"]["trip_status"]
