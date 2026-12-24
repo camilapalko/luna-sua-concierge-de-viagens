@@ -462,7 +462,9 @@ export function TripChat({
                 type="button"
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
                 onClick={() =>
-                  void send("Pode decidir o que faltar e montar meu roteiro completo agora.")
+                  void send(
+                    "Pode decidir o que faltar e montar meu roteiro completo agora. Entregue já o roteiro completo no formato final, sem me fazer mais perguntas.",
+                  )
                 }
               >
                 Montar roteiro completo agora <ArrowRight className="size-3" />
