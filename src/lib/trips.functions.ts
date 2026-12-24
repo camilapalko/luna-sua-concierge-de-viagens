@@ -166,6 +166,26 @@ export const saveItineraryEdit = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const renameTrip = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        tripId: z.string().uuid(),
+        title: z.string().trim().min(1).max(120),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const cleanTitle = data.title.replace(/[—–]/g, "·").trim();
+    const { error } = await context.supabase
+      .from("trips")
+      .update({ title: cleanTitle })
+      .eq("id", data.tripId);
+    if (error) throw new Error(error.message);
+    return { ok: true, title: cleanTitle };
+  });
+
 export const deleteTrip = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => tripIdSchema.parse(input))

@@ -481,13 +481,13 @@ export function extractSuggestedHotelActions(
     if (q && !queries.includes(q)) queries.push(q);
   }
 
-  // 2) Fallback: linhas com **Nome do Hotel** caso o roteiro não tenha foto
+  // 2) Fallback: itens em lista (- **Nome do Hotel**) caso o roteiro não tenha foto,
+  // ignorando subtítulos ### **Cidade (datas)**
   if (queries.length === 0) {
-    for (const m of hospedagemMarkdown.matchAll(
-      /(?:^|\n)\s*(?:[-*]\s+|###\s+)?\*\*([^*]{3,70})\*\*/g,
-    )) {
+    for (const m of hospedagemMarkdown.matchAll(/(?:^|\n)\s*[-*]\s+\*\*([^*]{3,70})\*\*/g)) {
       const raw = (m[1] ?? "").replace(/:$/, "").trim();
       if (!raw || /^(op[cç][aã]o|cidade|trecho|pre[cç]o|di[aá]ria|localiza)/i.test(raw)) continue;
+      if (/\d{1,2}\/\d{1,2}/.test(raw)) continue;
       const withCity =
         destinationFallback && !raw.includes(",") ? `${raw}, ${destinationFallback}` : raw;
       if (!queries.includes(withCity)) queries.push(withCity);
@@ -504,6 +504,81 @@ export function extractSuggestedHotelActions(
       }),
     };
   });
+}
+
+/** Metadados do parceiro afiliado (nome normalizado para métricas + cupom ativo quando existir). */
+export type AffiliatePartnerMeta = {
+  partner: string;
+  coupon?: string;
+  discountLabel?: string;
+};
+
+export function getAffiliatePartnerMeta(rawOrDecoratedUrl: string): AffiliatePartnerMeta {
+  const lower = rawOrDecoratedUrl.toLowerCase();
+  let unwrapped = lower;
+  try {
+    const parsed = new URL(rawOrDecoratedUrl);
+    const inner =
+      parsed.searchParams.get("u") ??
+      parsed.searchParams.get("link") ??
+      parsed.searchParams.get("ulp");
+    if (inner) unwrapped = `${lower} ${decodeURIComponent(inner).toLowerCase()}`;
+  } catch {
+    // mantém string bruta
+  }
+
+  if (unwrapped.includes("holafly")) {
+    const coupon = env("VITE_AFFILIATE_HOLAFLY_COUPON") || "LUNACONCIERGE";
+    return {
+      partner: "holafly",
+      coupon,
+      discountLabel: "5% OFF",
+    };
+  }
+  if (unwrapped.includes("booking.com") || unwrapped.includes("allez/booking")) {
+    return { partner: "booking" };
+  }
+  if (unwrapped.includes("vrbo.com") || unwrapped.includes("allez/vrbo")) {
+    return { partner: "vrbo" };
+  }
+  if (unwrapped.includes("getyourguide") || unwrapped.includes("allez/getyourguide")) {
+    return { partner: "getyourguide" };
+  }
+  if (unwrapped.includes("viator") || unwrapped.includes("allez/viator")) {
+    return { partner: "viator" };
+  }
+  if (unwrapped.includes("kayak")) return { partner: "kayak" };
+  if (unwrapped.includes("airalo")) return { partner: "airalo" };
+  if (unwrapped.includes("seguroviagem.srv.br")) return { partner: "real_seguro" };
+  if (unwrapped.includes("segurospromo")) return { partner: "seguros_promo" };
+  if (unwrapped.includes("passagenspromo") || unwrapped.includes("vaidepromo")) {
+    return { partner: "passagens_promo" };
+  }
+  if (unwrapped.includes("klook")) return { partner: "klook" };
+  if (unwrapped.includes("tiqets")) return { partner: "tiqets" };
+  if (unwrapped.includes("civitatis")) return { partner: "civitatis" };
+  if (unwrapped.includes("kiwitaxi")) return { partner: "kiwitaxi" };
+  if (unwrapped.includes("welcomepickups")) return { partner: "welcome_pickups" };
+  if (unwrapped.includes("radicalstorage")) return { partner: "radical_storage" };
+  if (unwrapped.includes("bounce.com") || unwrapped.includes("nannybag")) {
+    return { partner: "bounce" };
+  }
+  if (unwrapped.includes("airhelp")) return { partner: "airhelp" };
+  if (unwrapped.includes("amazon.com.br") || unwrapped.includes("amzn.to")) {
+    return { partner: "amazon" };
+  }
+  if (unwrapped.includes("ferryhopper")) return { partner: "ferryhopper" };
+  if (unwrapped.includes("omio")) return { partner: "omio" };
+  if (unwrapped.includes("wise.com")) return { partner: "wise" };
+  if (unwrapped.includes("nomadglobal")) return { partner: "nomad" };
+  if (unwrapped.includes("rentcars")) return { partner: "rentcars" };
+  if (unwrapped.includes("discovercars")) return { partner: "discover_cars" };
+  if (unwrapped.includes("clickbus")) return { partner: "clickbus" };
+  if (unwrapped.includes("buser")) return { partner: "buser" };
+  if (unwrapped.includes("skyscanner")) return { partner: "skyscanner" };
+  if (unwrapped.includes("google.com/travel/flights")) return { partner: "google_flights" };
+
+  return { partner: "outro" };
 }
 
 /** URL opcional do script automático da Travelpayouts (LinkSwitcher / Drive emrld.cc). */

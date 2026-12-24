@@ -1,12 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LunaPortrait } from "@/components/LunaAvatar";
 import { useLunaSkin } from "@/lib/luna-skins";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, CalendarDays, MapPin, Loader2, Plus, Trash2, Users } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Loader2,
+  MapPin,
+  Plus,
+  Trash2,
+  Users,
+  WifiOff,
+} from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -20,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { deleteTrip, listTrips, type TripRow } from "@/lib/trips.functions";
+import { loadOfflineTripsList, saveOfflineTripsList } from "@/lib/offline-cache";
 import { formatAnswer } from "@/lib/intake";
 import { useSession } from "@/hooks/useSession";
 
@@ -70,22 +81,51 @@ function TripsPage() {
   const removeTrip = useServerFn(deleteTrip);
   const [tripToDelete, setTripToDelete] = useState<TripRow | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "finalizada" | "planejando">("all");
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
 
   useEffect(() => {
-    if (!loading && !session) {
+    function onOnline() {
+      setIsOnline(true);
+    }
+    function onOffline() {
+      setIsOnline(false);
+    }
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
+  const offlineList = useMemo(() => loadOfflineTripsList(), []);
+
+  useEffect(() => {
+    if (!loading && !session && isOnline) {
       void navigate({
         to: "/auth",
         search: { redirect: "/minhas-viagens" },
         replace: true,
       });
     }
-  }, [loading, session, navigate]);
+  }, [loading, session, isOnline, navigate]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ["trips", session?.user.id],
     queryFn: () => fetchTrips(),
-    enabled: Boolean(session),
+    enabled: Boolean(session) && isOnline,
   });
+
+  useEffect(() => {
+    if (data) {
+      saveOfflineTripsList(data);
+    }
+  }, [data]);
+
+  const effectiveTrips = data ?? (!isOnline || error ? offlineList?.trips : undefined);
+  const usingOfflineList = !data && Boolean(effectiveTrips);
 
   const deleteMutation = useMutation({
     mutationFn: (tripId: string) => removeTrip({ data: { tripId } }),
@@ -94,8 +134,8 @@ function TripsPage() {
       toast.success("Viagem apagada.");
       setTripToDelete(null);
     },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Não consegui apagar essa viagem.");
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Não consegui apagar essa viagem.");
     },
   });
 
@@ -103,27 +143,39 @@ function TripsPage() {
     <div className="min-h-screen bg-luna">
       <SiteHeader />
       <main className="mx-auto max-w-5xl px-4 py-12">
+        {usingOfflineList && (
+          <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#C9A84C]/40 bg-[#F9F5EF] px-4 py-2.5 text-xs text-[#1A2240]">
+            <WifiOff className="size-3.5 shrink-0 text-primary" />
+            <span>
+              Sem internet no momento: exibindo suas viagens salvas localmente neste aparelho.
+            </span>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-4xl font-medium">Minhas viagens</h1>
+            <h1 className="font-display text-4xl font-normal">Minhas viagens</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Continue o planejamento de onde parou.
+              Continue o planejamento de onde parou ou consulte seus roteiros salvos.
             </p>
           </div>
-          <Button asChild className="rounded-2xl">
-            <Link to="/chat">
-              <Plus className="mr-1 size-4" /> Nova viagem
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <PwaInstallButton />
+            <Button asChild className="rounded-2xl">
+              <Link to="/chat">
+                <Plus className="mr-1 size-4" /> Nova viagem
+              </Link>
+            </Button>
+          </div>
         </div>
 
-        {(loading || isLoading) && (
+        {(loading || isLoading) && !effectiveTrips && (
           <div className="mt-16 flex justify-center">
             <Loader2 className="size-6 animate-spin text-primary" />
           </div>
         )}
 
-        {!isLoading && data && data.length === 0 && (
+        {!isLoading && effectiveTrips && effectiveTrips.length === 0 && (
           <div className="card-luna mt-10 flex flex-col items-center p-10 text-center">
             <LunaPortrait skin={skin} className="mb-6" />
             <p className="font-display text-2xl">Nenhuma viagem ainda</p>
@@ -136,18 +188,18 @@ function TripsPage() {
           </div>
         )}
 
-        {!isLoading && data && data.length >= 2 && (
+        {effectiveTrips && effectiveTrips.length >= 2 && (
           <div className="mt-8 flex flex-wrap items-center gap-2">
             {(
               [
-                ["all", `Todas (${data.length})`],
+                ["all", `Todas (${effectiveTrips.length})`],
                 [
                   "finalizada",
-                  `Finalizadas (${data.filter((t) => t.status === "finalizada").length})`,
+                  `Finalizadas (${effectiveTrips.filter((t) => t.status === "finalizada").length})`,
                 ],
                 [
                   "planejando",
-                  `Planejando (${data.filter((t) => t.status !== "finalizada").length})`,
+                  `Planejando (${effectiveTrips.filter((t) => t.status !== "finalizada").length})`,
                 ],
               ] as const
             ).map(([key, label]) => (
@@ -168,7 +220,7 @@ function TripsPage() {
         )}
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {(data ?? [])
+          {(effectiveTrips ?? [])
             .filter((trip) =>
               statusFilter === "all"
                 ? true
@@ -176,62 +228,72 @@ function TripsPage() {
                   ? trip.status === "finalizada"
                   : trip.status !== "finalizada",
             )
-            .map((trip) => (
-              <div
-                key={trip.id}
-                className="card-luna relative p-6 transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-soft)]"
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-3 top-3 size-9 text-muted-foreground hover:text-destructive"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setTripToDelete(trip);
-                  }}
+            .map((trip) => {
+              const displayTitle = trip.title?.trim() || trip.destination;
+              const hasCustomTitle =
+                displayTitle.toLowerCase() !== trip.destination.trim().toLowerCase();
+              return (
+                <div
+                  key={trip.id}
+                  className="card-luna relative p-6 transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-soft)]"
                 >
-                  <Trash2 className="size-4" />
-                  <span className="sr-only">Apagar viagem</span>
-                </Button>
+                  {!usingOfflineList && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-3 top-3 size-9 text-muted-foreground hover:text-destructive"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setTripToDelete(trip);
+                      }}
+                    >
+                      <Trash2 className="size-4" />
+                      <span className="sr-only">Apagar viagem</span>
+                    </Button>
+                  )}
 
-                <Link
-                  to="/minhas-viagens/$tripId"
-                  params={{ tripId: trip.id }}
-                  className="flex h-full flex-col justify-between pr-8"
-                >
-                  <div>
-                    <Badge variant={trip.status === "finalizada" ? "default" : "secondary"}>
-                      {trip.status === "finalizada" ? "Finalizada" : "Planejando"}
-                    </Badge>
-                    <h2 className="mt-4 flex items-center gap-2 font-display text-2xl font-medium">
-                      <MapPin className="size-4 shrink-0 text-primary" /> {trip.destination}
-                    </h2>
-                    {tripDatesLabel(trip) && (
-                      <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-                        <CalendarDays className="size-3.5 shrink-0" />
-                        {tripDatesLabel(trip)}
+                  <Link
+                    to="/minhas-viagens/$tripId"
+                    params={{ tripId: trip.id }}
+                    className="flex h-full flex-col justify-between pr-8"
+                  >
+                    <div>
+                      <Badge variant={trip.status === "finalizada" ? "default" : "secondary"}>
+                        {trip.status === "finalizada" ? "Finalizada" : "Planejando"}
+                      </Badge>
+                      <h2 className="mt-4 flex items-center gap-2 font-display text-2xl font-normal">
+                        <MapPin className="size-4 shrink-0 text-primary" /> {displayTitle}
+                      </h2>
+                      {hasCustomTitle && (
+                        <p className="mt-1 text-xs text-primary/85">{trip.destination}</p>
+                      )}
+                      {tripDatesLabel(trip) && (
+                        <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                          <CalendarDays className="size-3.5 shrink-0" />
+                          {tripDatesLabel(trip)}
+                        </p>
+                      )}
+                      {tripTravelersLabel(trip) && (
+                        <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                          <Users className="size-3.5 shrink-0" />
+                          {tripTravelersLabel(trip)}
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Criada em {new Date(trip.created_at).toLocaleDateString("pt-BR")}
                       </p>
-                    )}
-                    {tripTravelersLabel(trip) && (
-                      <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                        <Users className="size-3.5 shrink-0" />
-                        {tripTravelersLabel(trip)}
-                      </p>
-                    )}
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Criada em {new Date(trip.created_at).toLocaleDateString("pt-BR")}
+                    </div>
+
+                    <p className="mt-5 inline-flex items-center gap-1 text-xs text-primary">
+                      {trip.status === "finalizada" ? "Ver roteiro completo" : "Continuar conversa"}{" "}
+                      <ArrowRight className="size-3.5" />
                     </p>
-                  </div>
-
-                  <p className="mt-5 inline-flex items-center gap-1 text-xs text-primary">
-                    {trip.status === "finalizada" ? "Ver roteiro completo" : "Continuar conversa"}{" "}
-                    <ArrowRight className="size-3.5" />
-                  </p>
-                </Link>
-              </div>
-            ))}
+                  </Link>
+                </div>
+              );
+            })}
         </div>
       </main>
 
@@ -246,7 +308,7 @@ function TripsPage() {
             <AlertDialogTitle>Apagar esta viagem?</AlertDialogTitle>
             <AlertDialogDescription>
               {tripToDelete
-                ? `Isso vai apagar "${tripToDelete.destination}" e toda a conversa com a Luna. Essa ação não pode ser desfeita.`
+                ? `Isso vai apagar "${tripToDelete.title?.trim() || tripToDelete.destination}" e toda a conversa com a Luna. Essa ação não pode ser desfeita.`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>

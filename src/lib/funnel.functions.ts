@@ -9,6 +9,7 @@ export const FUNNEL_STEPS = [
   "login_pedido", // terminou o intake sem estar logado e foi mandado pro login
   "viagem_criada", // a viagem foi criada no banco
   "roteiro_gerado", // a Luna entregou o roteiro completo
+  "clique_afiliado", // clicou em um link de parceiro afiliado para reservar
   "erro_resposta", // a Luna nao conseguiu responder uma mensagem
 ] as const;
 

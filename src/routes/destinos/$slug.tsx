@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
   Compass,
+  Copy,
   ExternalLink,
   Lightbulb,
   MapPin,
@@ -15,13 +17,14 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { LunaPortrait } from "@/components/LunaAvatar";
+import { getAffiliatePartnerMeta } from "@/lib/affiliates";
 import {
   DESTINATION_GUIDES,
   getDestinationGuideBySlug,
   resolvePartnerLinks,
 } from "@/lib/destination-guides";
 import { SITE_URL } from "@/lib/site";
-import { trackStep } from "@/lib/funnel";
+import { trackAffiliateClick, trackStep } from "@/lib/funnel";
 
 export const Route = createFileRoute("/destinos/$slug")({
   loader: ({ params }) => {
@@ -232,24 +235,58 @@ function DestinationDetailPage() {
             adicional.
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {partnerLinks.map((link) => (
-              <div
-                key={link.label}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-muted/40 p-4"
-              >
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-primary">
-                    {link.category}
-                  </span>
-                  <p className="mt-0.5 text-sm text-foreground">{link.label}</p>
+            {partnerLinks.map((link) => {
+              const meta = getAffiliatePartnerMeta(link.url);
+              return (
+                <div
+                  key={link.label}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-muted/40 p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] uppercase tracking-wider text-primary">
+                        {link.category}
+                      </span>
+                      <p className="mt-0.5 text-sm text-foreground">{link.label}</p>
+                    </div>
+                    <Button asChild size="sm" variant="secondary" className="shrink-0 rounded-xl">
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          trackAffiliateClick({
+                            url: link.url,
+                            placement: `guia_destino:${guide.slug}`,
+                            destination: guide.title,
+                          })
+                        }
+                      >
+                        Abrir <ExternalLink className="ml-1 size-3.5" />
+                      </a>
+                    </Button>
+                  </div>
+                  {meta.coupon && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(meta.coupon!)
+                          .then(() =>
+                            toast.success(`Cupom ${meta.coupon} copiado! Use no checkout.`),
+                          );
+                      }}
+                      className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#C9A84C]/45 bg-[#F9F5EF] px-2.5 py-1 text-[11px] text-[#1A2240] transition hover:bg-[#E6E6FA]"
+                    >
+                      <Copy className="size-3 text-[#C9A84C]" />
+                      <span>
+                        {meta.discountLabel ? `${meta.discountLabel} · ` : ""}Cupom {meta.coupon}
+                      </span>
+                    </button>
+                  )}
                 </div>
-                <Button asChild size="sm" variant="secondary" className="shrink-0 rounded-xl">
-                  <a href={link.url} target="_blank" rel="noopener noreferrer">
-                    Abrir <ExternalLink className="ml-1 size-3.5" />
-                  </a>
-                </Button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 

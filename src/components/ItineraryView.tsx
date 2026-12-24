@@ -18,6 +18,12 @@ import {
   ArrowUp,
   ArrowDown,
   X,
+  Plus,
+  Copy,
+  Sun,
+  Coins,
+  PlugZap,
+  Clock,
 } from "lucide-react";
 import { Markdown } from "@/components/Markdown";
 import {
@@ -29,10 +35,14 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { TripMap } from "@/components/TripMap";
+import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { downloadItineraryPdf } from "@/lib/itinerary-pdf";
 import { downloadItineraryIcs } from "@/lib/itinerary-ics";
 import { estimateItineraryBudget, formatBrl } from "@/lib/itinerary-budget";
+import { buildDestinationBrief } from "@/lib/destination-brief";
+import { trackAffiliateClick } from "@/lib/funnel";
 import { toast } from "sonner";
 import {
   extractLinks,
@@ -46,6 +56,7 @@ import {
 import {
   activityBookingUrl,
   extractSuggestedHotelActions,
+  getAffiliatePartnerMeta,
   packingEssentialsAmazonUrl,
 } from "@/lib/affiliates";
 
@@ -139,7 +150,15 @@ const ICONS: Record<ItineraryActivity["kind"], typeof Plane> = {
   outro: Sparkles,
 };
 
-function ChecklistBlock({ items, storageKey }: { items: string[]; storageKey: string }) {
+function ChecklistBlock({
+  items,
+  storageKey,
+  destination,
+}: {
+  items: string[];
+  storageKey: string;
+  destination?: string | undefined;
+}) {
   const fullKey = `luna:checklist:${storageKey}`;
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 
@@ -220,7 +239,19 @@ function ChecklistBlock({ items, storageKey }: { items: string[]; storageKey: st
       </ul>
       <div className="border-t border-border/60 pt-3">
         <Button asChild size="sm" variant="secondary" className="rounded-xl">
-          <a href={packingEssentialsAmazonUrl()} target="_blank" rel="noopener noreferrer">
+          <a
+            href={packingEssentialsAmazonUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() =>
+              trackAffiliateClick({
+                url: packingEssentialsAmazonUrl(),
+                placement: "checklist_amazon",
+                destination,
+                tripId: storageKey,
+              })
+            }
+          >
             Ver organizadores, adaptador e itens de mala na Amazon{" "}
             <ExternalLink className="ml-1.5 size-3.5" />
           </a>
@@ -263,7 +294,19 @@ function isBookableActivity(place: string, lodgingText: string): boolean {
   return true;
 }
 
-function LinkCards({ body, empty }: { body: string; empty: string }) {
+function LinkCards({
+  body,
+  empty,
+  placement,
+  destination,
+  tripId,
+}: {
+  body: string;
+  empty: string;
+  placement: string;
+  destination?: string | undefined;
+  tripId?: string | undefined;
+}) {
   const links = extractLinks(body);
   if (links.length === 0) {
     return body ? (
@@ -274,16 +317,53 @@ function LinkCards({ body, empty }: { body: string; empty: string }) {
   }
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {links.map((link) => (
-        <div key={link.url} className="card-luna flex items-center justify-between gap-3 p-4">
-          <span className="text-sm font-medium">{link.label}</span>
-          <Button asChild size="sm" variant="secondary">
-            <a href={link.url} target="_blank" rel="noreferrer">
-              Ver opções <ExternalLink className="ml-1 size-3.5" />
-            </a>
-          </Button>
-        </div>
-      ))}
+      {links.map((link) => {
+        const meta = getAffiliatePartnerMeta(link.url);
+        return (
+          <div key={link.url} className="card-luna flex flex-col justify-between gap-3 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-normal text-foreground">{link.label}</span>
+              <Button asChild size="sm" variant="secondary" className="shrink-0">
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() =>
+                    trackAffiliateClick({
+                      url: link.url,
+                      placement,
+                      destination,
+                      tripId,
+                    })
+                  }
+                >
+                  Ver opções <ExternalLink className="ml-1 size-3.5" />
+                </a>
+              </Button>
+            </div>
+            {meta.coupon && (
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard
+                    .writeText(meta.coupon!)
+                    .then(() =>
+                      toast.success(
+                        `Cupom ${meta.coupon} copiado! Cole no checkout para ${meta.discountLabel ?? "desconto"}.`,
+                      ),
+                    );
+                }}
+                className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#C9A84C]/45 bg-[#F9F5EF] px-2.5 py-1 text-xs text-[#1A2240] transition hover:bg-[#E6E6FA]"
+              >
+                <Copy className="size-3 text-[#C9A84C]" />
+                <span>
+                  {meta.discountLabel ? `${meta.discountLabel} · ` : ""}Cupom {meta.coupon} (copiar)
+                </span>
+              </button>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -299,29 +379,44 @@ function LinkCards({ body, empty }: { body: string; empty: string }) {
 // sempre que o texto bruto do roteiro muda de verdade (ex.: a Luna gerou
 // uma nova versão pelo chat) — o `itinerary.raw` como dependência garante
 // isso sem apagar uma edição em andamento por engano.
+const MANUAL_KIND_OPTIONS: Array<{ id: ItineraryActivity["kind"]; label: string }> = [
+  { id: "passeio", label: "Passeio" },
+  { id: "refeicao", label: "Refeição" },
+  { id: "transporte", label: "Transporte" },
+  { id: "voo", label: "Voo" },
+  { id: "outro", label: "Nota / Reserva" },
+];
+
 function DayByDaySection({
   itinerary,
+  days,
+  onDaysChange,
   onEditDays,
+  destination,
+  tripId,
 }: {
   itinerary: Itinerary;
+  days: ItineraryDay[];
+  onDaysChange: (next: ItineraryDay[]) => void;
   onEditDays?: ((rawContent: string) => Promise<void>) | undefined;
+  destination?: string | undefined;
+  tripId?: string | undefined;
 }) {
   const [editMode, setEditMode] = useState(false);
-  const [days, setDays] = useState<ItineraryDay[]>(itinerary.dias);
+  const [addingDayIndex, setAddingDayIndex] = useState<number | null>(null);
+  const [newKind, setNewKind] = useState<ItineraryActivity["kind"]>("passeio");
+  const [newText, setNewText] = useState("");
+  const [newPlace, setNewPlace] = useState("");
   const lodgingText = stripLocalMarkers(itinerary.hospedagem);
-
-  useEffect(() => {
-    setDays(itinerary.dias);
-  }, [itinerary.raw, itinerary.dias]);
 
   async function persist(nextDays: ItineraryDay[]) {
     const previous = days;
-    setDays(nextDays);
+    onDaysChange(nextDays);
     if (!onEditDays) return;
     try {
       await onEditDays(updateDaysInRawContent(itinerary.raw, nextDays));
     } catch {
-      setDays(previous);
+      onDaysChange(previous);
       toast.error("Não consegui salvar essa alteração. Tente de novo.");
     }
   }
@@ -347,17 +442,49 @@ function DayByDaySection({
     void persist(days.map((d, di) => (di === dayIndex ? { ...d, activities } : d)));
   }
 
+  function openAddForm(dayIndex: number) {
+    setAddingDayIndex(dayIndex);
+    setNewKind("passeio");
+    setNewText("");
+    setNewPlace("");
+  }
+
+  function submitAddActivity(dayIndex: number) {
+    const cleanText = newText.replace(/[—–]/g, "·").trim();
+    const cleanPlace = newPlace.replace(/[—–]/g, "·").replace(/[{}]/g, "").trim();
+    if (!cleanText) {
+      toast.error("Escreva uma descrição ou nota para adicionar ao dia.");
+      return;
+    }
+    const created: ItineraryActivity = {
+      kind: newKind,
+      text: cleanText,
+      places: cleanPlace ? [cleanPlace] : [],
+    };
+    const nextDays = days.map((d, di) =>
+      di === dayIndex ? { ...d, activities: [...d.activities, created] } : d,
+    );
+    setAddingDayIndex(null);
+    setNewText("");
+    setNewPlace("");
+    void persist(nextDays);
+    toast.success("Item adicionado ao roteiro!");
+  }
+
   if (days.length === 0) return null;
 
   return (
     <section className="card-luna p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-display text-xl font-medium">Roteiro dia a dia</h3>
+        <h3 className="font-display text-xl font-normal">Roteiro dia a dia</h3>
         {onEditDays && (
           <Button
             variant={editMode ? "default" : "secondary"}
             size="sm"
-            onClick={() => setEditMode((v) => !v)}
+            onClick={() => {
+              setEditMode((v) => !v);
+              setAddingDayIndex(null);
+            }}
           >
             <Pencil className="mr-1.5 size-3.5" />
             {editMode ? "Concluir edição" : "Editar roteiro"}
@@ -366,7 +493,8 @@ function DayByDaySection({
       </div>
       {editMode && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Reordene ou remova atividades: a mudança já é salva na hora, sem precisar pedir pra Luna.
+          Adicione paradas ou notas de reserva, reordene ou remova itens: o mapa e o roteiro são
+          atualizados na hora.
         </p>
       )}
       <ol className="mt-5 space-y-6 border-l border-border pl-6">
@@ -375,12 +503,13 @@ function DayByDaySection({
             <span className="absolute -left-[31px] top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
               <Sparkles className="size-3" />
             </span>
-            <h4 className="font-display text-lg font-medium">{day.title}</h4>
+            <h4 className="font-display text-lg font-normal">{day.title}</h4>
             <ul className="mt-3 space-y-2">
               {day.activities.map((activity, index) => {
                 const Icon = ICONS[activity.kind];
                 const place: string | undefined = activity.places[0];
                 const placeLabel = place ? (place.split(",")[0] ?? place).trim() : "";
+                const bookingHref = place ? activityBookingUrl(place) : "";
                 return (
                   <li
                     key={activity.text + index}
@@ -394,10 +523,18 @@ function DayByDaySection({
                         !editMode &&
                         isBookableActivity(place, lodgingText) && (
                           <a
-                            href={activityBookingUrl(place)}
+                            href={bookingHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                            onClick={() =>
+                              trackAffiliateClick({
+                                url: bookingHref,
+                                placement: "dia_a_dia_passeio",
+                                destination,
+                                tripId,
+                              })
+                            }
+                            className="mt-1 flex items-center gap-1 text-xs font-normal text-primary hover:underline"
                           >
                             <ExternalLink className="size-3" />
                             Reservar {placeLabel}
@@ -438,6 +575,75 @@ function DayByDaySection({
                 );
               })}
             </ul>
+
+            {editMode &&
+              (addingDayIndex === dayIndex ? (
+                <div className="mt-3 space-y-3 rounded-2xl border border-[#C9A84C]/40 bg-[#F9F5EF]/75 p-4">
+                  <div className="flex flex-wrap gap-1.5">
+                    {MANUAL_KIND_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setNewKind(opt.id)}
+                        className={`rounded-full border px-2.5 py-1 text-xs transition ${
+                          newKind === opt.id
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <Input
+                    value={newText}
+                    onChange={(e) => setNewText(e.target.value)}
+                    placeholder="Descrição ou nota (ex.: Jantar às 20h · Reserva confirmada #4821)"
+                    className="bg-background"
+                    maxLength={280}
+                  />
+                  <Input
+                    value={newPlace}
+                    onChange={(e) => setNewPlace(e.target.value)}
+                    placeholder="Local para entrar na rota do mapa (opcional, ex.: Time Out Market, Lisboa)"
+                    className="bg-background"
+                    maxLength={120}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        submitAddActivity(dayIndex);
+                      }
+                    }}
+                  />
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="rounded-xl"
+                      onClick={() => submitAddActivity(dayIndex)}
+                    >
+                      Salvar neste dia
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="rounded-xl"
+                      onClick={() => setAddingDayIndex(null)}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openAddForm(dayIndex)}
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-dashed border-primary/40 px-3 py-1.5 text-xs text-primary transition hover:border-primary hover:bg-primary/5"
+                >
+                  <Plus className="size-3.5" /> Adicionar parada ou nota neste dia
+                </button>
+              ))}
           </li>
         ))}
       </ol>
@@ -458,21 +664,32 @@ export function ItineraryView({
   storageKey?: string;
   onEditDays?: ((rawContent: string) => Promise<void>) | undefined;
 }) {
+  const [liveDays, setLiveDays] = useState<ItineraryDay[]>(itinerary.dias);
+
+  useEffect(() => {
+    setLiveDays(itinerary.dias);
+  }, [itinerary.raw, itinerary.dias]);
+
+  const effectiveItinerary = useMemo<Itinerary>(
+    () => ({ ...itinerary, dias: liveDays }),
+    [itinerary, liveDays],
+  );
+
   const hotelPlaces = useMemo(
-    () => extractSectionPlaceNames(itinerary.hospedagem, destination),
-    [itinerary.hospedagem, destination],
+    () => extractSectionPlaceNames(effectiveItinerary.hospedagem, destination),
+    [effectiveItinerary.hospedagem, destination],
   );
   const restaurantPlaces = useMemo(
-    () => extractSectionPlaceNames(itinerary.restaurantes, destination),
-    [itinerary.restaurantes, destination],
+    () => extractSectionPlaceNames(effectiveItinerary.restaurantes, destination),
+    [effectiveItinerary.restaurantes, destination],
   );
 
   const dayMapEntries = useMemo(() => {
     const primaryHotel = hotelPlaces[0];
-    const totalDays = itinerary.dias.length;
+    const totalDays = effectiveItinerary.dias.length;
     const canUseDestinationAsCity = Boolean(destination) && !isMacroRegionDestination(destination);
 
-    return itinerary.dias.map((day, index) => {
+    return effectiveItinerary.dias.map((day, index) => {
       const match = /^Dia\s*\d+/i.exec(day.title);
 
       // Descobre a cidade principal deste dia a partir de lugares que já vêm com ", Cidade"
@@ -525,7 +742,7 @@ export function ItineraryView({
         placeNames,
       };
     });
-  }, [itinerary.dias, destination, hotelPlaces]);
+  }, [effectiveItinerary.dias, destination, hotelPlaces]);
 
   const overviewNames = useMemo(() => {
     // Monta a Visão geral em ordem cronológica real da viagem (1 marco principal por dia),
@@ -547,31 +764,77 @@ export function ItineraryView({
   }, [hotelPlaces, dayMapEntries, restaurantPlaces]);
   const hotelActions = useMemo(
     () =>
-      extractSuggestedHotelActions(itinerary.hospedagem, itinerary.linksHospedagem, destination),
-    [itinerary.hospedagem, itinerary.linksHospedagem, destination],
+      extractSuggestedHotelActions(
+        effectiveItinerary.hospedagem,
+        effectiveItinerary.linksHospedagem,
+        destination,
+      ),
+    [effectiveItinerary.hospedagem, effectiveItinerary.linksHospedagem, destination],
   );
-  const budgetSummary = useMemo(() => estimateItineraryBudget(itinerary), [itinerary]);
+  const budgetSummary = useMemo(
+    () => estimateItineraryBudget(effectiveItinerary),
+    [effectiveItinerary],
+  );
+  const destinationBrief = useMemo(
+    () => buildDestinationBrief(destination, effectiveItinerary, rawDates),
+    [destination, effectiveItinerary, rawDates],
+  );
+
   return (
     <div className="space-y-6">
       <header className="luna-itinerary-reveal rounded-2xl border border-[#C9A84C]/30 bg-gradient-to-br from-primary/12 via-secondary/45 to-accent/35 p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-medium uppercase tracking-widest text-primary">Luna</p>
-            <h2 className="mt-1 font-display text-3xl font-medium">Seu roteiro completo</h2>
+            <p className="text-xs font-normal uppercase tracking-widest text-primary">Luna</p>
+            <h2 className="mt-1 font-display text-3xl font-normal">Seu roteiro completo</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Tudo organizado: documentos, dia a dia, restaurantes, reservas e checklist.
             </p>
           </div>
           {destination && (
             <div className="flex flex-wrap items-center gap-2">
+              <PwaInstallButton />
               <DownloadCalendarButton
-                itinerary={itinerary}
+                itinerary={effectiveItinerary}
                 destination={destination}
                 rawDates={rawDates}
               />
-              <DownloadPdfButton itinerary={itinerary} destination={destination} />
+              <DownloadPdfButton itinerary={effectiveItinerary} destination={destination} />
             </div>
           )}
+        </div>
+
+        <div className="mt-5 grid gap-2.5 border-t border-[#C9A84C]/25 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-background/75 p-3">
+            <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary">
+              <Sun className="size-3.5 text-[#C9A84C]" /> Clima na época
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-foreground">
+              {destinationBrief.climate}
+            </p>
+          </div>
+          <div className="rounded-xl bg-background/75 p-3">
+            <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary">
+              <Coins className="size-3.5 text-[#C9A84C]" /> Moeda e pagamento
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-foreground">
+              {destinationBrief.currency}
+            </p>
+          </div>
+          <div className="rounded-xl bg-background/75 p-3">
+            <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary">
+              <PlugZap className="size-3.5 text-[#C9A84C]" /> Tomada e voltagem
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-foreground">{destinationBrief.power}</p>
+          </div>
+          <div className="rounded-xl bg-background/75 p-3">
+            <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary">
+              <Clock className="size-3.5 text-[#C9A84C]" /> Fuso horário
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-foreground">
+              {destinationBrief.timezone}
+            </p>
+          </div>
         </div>
       </header>
 
@@ -645,7 +908,19 @@ export function ItineraryView({
                   variant="secondary"
                   className="rounded-xl"
                 >
-                  <a href={hotel.url} target="_blank" rel="noopener noreferrer">
+                  <a
+                    href={hotel.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      trackAffiliateClick({
+                        url: hotel.url,
+                        placement: "secao_hospedagem_sugerida",
+                        destination,
+                        tripId: storageKey,
+                      })
+                    }
+                  >
                     Ver tarifas: {hotel.label} <ExternalLink className="ml-1.5 size-3.5" />
                   </a>
                 </Button>
@@ -655,7 +930,14 @@ export function ItineraryView({
         </section>
       )}
 
-      <DayByDaySection itinerary={itinerary} onEditDays={onEditDays} />
+      <DayByDaySection
+        itinerary={itinerary}
+        days={liveDays}
+        onDaysChange={setLiveDays}
+        onEditDays={onEditDays}
+        destination={destination}
+        tripId={storageKey}
+      />
 
       {itinerary.restaurantes && (
         <section className="card-luna p-6">
@@ -692,23 +974,65 @@ export function ItineraryView({
             <TabsTrigger value="essencial">Essencial</TabsTrigger>
           </TabsList>
           <TabsContent value="transporte" className="pt-5">
-            <LinkCards body={itinerary.linksTransporte} empty="Sem links de transporte." />
+            <LinkCards
+              body={itinerary.linksTransporte}
+              empty="Sem links de transporte."
+              placement="aba_transporte"
+              destination={destination}
+              tripId={storageKey}
+            />
           </TabsContent>
           <TabsContent value="hospedagem" className="pt-5">
-            <LinkCards body={itinerary.linksHospedagem} empty="Sem links de hospedagem." />
+            <LinkCards
+              body={itinerary.linksHospedagem}
+              empty="Sem links de hospedagem."
+              placement="aba_hospedagem"
+              destination={destination}
+              tripId={storageKey}
+            />
           </TabsContent>
           <TabsContent value="passeios" className="pt-5">
-            <LinkCards body={itinerary.linksPasseios} empty="Sem links de passeios." />
+            <LinkCards
+              body={itinerary.linksPasseios}
+              empty="Sem links de passeios."
+              placement="aba_passeios"
+              destination={destination}
+              tripId={storageKey}
+            />
           </TabsContent>
           <TabsContent value="seguro" className="pt-5">
-            <LinkCards body={itinerary.linksSeguro} empty="Sem links de seguro viagem." />
+            <LinkCards
+              body={itinerary.linksSeguro}
+              empty="Sem links de seguro viagem."
+              placement="aba_seguro"
+              destination={destination}
+              tripId={storageKey}
+            />
           </TabsContent>
           <TabsContent value="chip-transfer" className="pt-5 space-y-5">
-            <LinkCards body={itinerary.linksChip} empty="Sem links de chip/internet." />
+            <LinkCards
+              body={itinerary.linksChip}
+              empty="Sem links de chip/internet."
+              placement="aba_chip_esim"
+              destination={destination}
+              tripId={storageKey}
+            />
             {itinerary.linksCambio && (
-              <LinkCards body={itinerary.linksCambio} empty="Sem links de câmbio." />
+              <LinkCards
+                body={itinerary.linksCambio}
+                empty="Sem links de câmbio."
+                placement="aba_cambio"
+                destination={destination}
+                tripId={storageKey}
+              />
             )}
-            <LinkCards body={itinerary.linksTransfer} empty="Sem links de transfer." />
+            <LinkCards
+              body={itinerary.linksTransfer}
+              empty="Sem links de transfer."
+              placement="aba_transfer_bagagem"
+              destination={destination}
+              tripId={storageKey}
+            />
           </TabsContent>
           <TabsContent value="documentos" className="pt-5">
             {itinerary.documentacao ? (
@@ -721,6 +1045,7 @@ export function ItineraryView({
             <ChecklistBlock
               items={itinerary.checklist}
               storageKey={storageKey ?? destination ?? "padrao"}
+              destination={destination}
             />
           </TabsContent>
           <TabsContent value="essencial" className="pt-5">
