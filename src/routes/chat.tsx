@@ -76,6 +76,10 @@ const QUICK_START_PRESETS: Array<{ label: string; answers: Answers }> = [
 const STORAGE_KEY = "luna:intake-pendente";
 
 export const Route = createFileRoute("/chat")({
+  validateSearch: (search: Record<string, unknown>): { destino?: string } => {
+    const raw = typeof search["destino"] === "string" ? search["destino"].trim().slice(0, 120) : "";
+    return raw ? { destino: raw } : {};
+  },
   head: () => ({
     meta: [
       { title: "Planejar viagem com a Luna" },
@@ -112,6 +116,7 @@ function nextUnansweredIndex(answers: Answers): number {
 
 function ChatPage() {
   const navigate = useNavigate();
+  const { destino: preselectedDestino } = Route.useSearch();
   const { session, loading } = useSession();
   const [answers, setAnswers] = useState<Answers>({});
   const [index, setIndex] = useState(0);
@@ -127,6 +132,7 @@ function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const submitted = useRef(false);
   const profileApplied = useRef(false);
+  const preselectedApplied = useRef(false);
   // Registra "intake_iniciado" uma vez so por visita a esta tela.
   const intakeStartTracked = useRef(false);
 
@@ -159,6 +165,21 @@ function ChatPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [index]);
+
+  // Quando a pessoa vem do Globo 3D ou da Vitrine da Home (/chat?destino=...),
+  // já preenche o destino escolhido e avança direto para a próxima pergunta.
+  useEffect(() => {
+    if (preselectedApplied.current || !preselectedDestino) return;
+    if (index !== 0 || Object.keys(answers).length > 0) return;
+    if (window.localStorage.getItem(STORAGE_KEY)) return;
+    preselectedApplied.current = true;
+    const initial: Answers = {
+      service_type: "Viagem Completa",
+      destination: preselectedDestino,
+    };
+    setAnswers(initial);
+    setIndex(nextUnansweredIndex(initial));
+  }, [preselectedDestino, index, answers]);
 
   // Passo "Rota": quando a pessoa pediu pra Luna montar a rota, busca 3 ideias
   // de rota na hora. Se o destino ja e uma cidade unica (ou a busca falha),
@@ -436,7 +457,7 @@ function ChatPage() {
           )}
 
           {question && !done && (
-            <div className="space-y-4">
+            <div key={question.id} className="luna-step-enter space-y-4">
               {index > 0 && (
                 <Button
                   type="button"

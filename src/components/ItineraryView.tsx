@@ -480,7 +480,7 @@ export function ItineraryView({
   );
   return (
     <div className="space-y-6">
-      <header className="rounded-2xl bg-gradient-to-br from-primary/10 via-secondary/40 to-accent/30 p-6">
+      <header className="luna-itinerary-reveal rounded-2xl border border-[#C9A84C]/30 bg-gradient-to-br from-primary/12 via-secondary/45 to-accent/35 p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs font-medium uppercase tracking-widest text-primary">Luna</p>
