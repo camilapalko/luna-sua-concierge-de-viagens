@@ -69,7 +69,7 @@ export default defineConfig(({ command, mode }) => {
                   },
                   triggers: {
                     // Ping leve a cada 3 dias (12h UTC) para manter o Supabase Free ativo
-                    crons: ["0 12 */3 * *"],
+                    crons: ["0 */12 * * *"],
                   },
                 },
               },

@@ -10,25 +10,42 @@ export default definePlugin((nitroApp) => {
       bindings["VITE_SUPABASE_URL"] ??
       process.env["SUPABASE_URL"] ??
       process.env["VITE_SUPABASE_URL"];
-    const supabaseKey =
-      bindings["SUPABASE_SERVICE_ROLE_KEY"] ??
+    const serviceKey =
+      bindings["SUPABASE_SERVICE_ROLE_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
+    const fallbackKey =
       bindings["SUPABASE_PUBLISHABLE_KEY"] ??
       bindings["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
-      process.env["SUPABASE_SERVICE_ROLE_KEY"] ??
       process.env["SUPABASE_PUBLISHABLE_KEY"] ??
       process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+    const supabaseKey = serviceKey ?? fallbackKey;
 
     if (!supabaseUrl || !supabaseKey) return;
 
+    const baseUrl = supabaseUrl.replace(/\/+$/, "");
     const headers: Record<string, string> = {
       apikey: supabaseKey,
+      "Cache-Control": "no-cache",
     };
     if (!supabaseKey.startsWith("sb_")) {
       headers["Authorization"] = `Bearer ${supabaseKey}`;
     }
 
     try {
-      await fetch(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/place_photos?select=id&limit=1`, {
+      if (serviceKey) {
+        await fetch(`${baseUrl}/rest/v1/place_photos?on_conflict=query`, {
+          method: "POST",
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+            Prefer: "resolution=merge-duplicates,return=minimal",
+          },
+          body: JSON.stringify({
+            query: "__keepalive__",
+            created_at: new Date().toISOString(),
+          }),
+        });
+      }
+      await fetch(`${baseUrl}/rest/v1/place_photos?select=id,created_at&limit=1`, {
         headers,
       });
     } catch (err) {
