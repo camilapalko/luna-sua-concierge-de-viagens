@@ -260,6 +260,7 @@ export function TripChat({
   const handleUpsell = useCallback(
     async (kind: "hospedagem" | "voos" | "ambos") => {
       setUpsellHandled(true);
+      trackStep("upsell_escolha", { tripId: trip.id, meta: { opcao: kind } });
       try {
         await upgrade({ data: { tripId: trip.id } });
       } catch (error) {
@@ -288,6 +289,7 @@ export function TripChat({
 
   const finishSwipe = useCallback(
     (liked: string[]) => {
+      trackStep("swipe_concluido", { tripId: trip.id, meta: { escolhidas: liked.length } });
       setSwipeOpen(false);
       const msg = `Escolhi estas atrações deslizando e quero que o roteiro priorize todas elas: ${liked.join("; ")}. Monte AGORA o roteiro completo no formato final (cabeçalho e todas as seções), sem me fazer perguntas e sem propor a divisão dos dias para eu confirmar. Se o mês não estiver definido, assuma uma época neutra e me avise no final.`;
       if (gate) {
@@ -299,7 +301,7 @@ export function TripChat({
         void send(msg);
       }
     },
-    [gate, send],
+    [gate, send, trip.id],
   );
 
   const retry = useCallback(
