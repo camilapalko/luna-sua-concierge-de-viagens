@@ -55,6 +55,24 @@ function tripCities(profile: TripRow["profile"] | null | undefined): string[] | 
   return list.length > 0 ? list : null;
 }
 
+// A Luna termina perguntas com alternativas numa linha [[OPÇÕES: a | b | c]].
+// O app esconde essa linha (inclusive enquanto ainda está chegando) e mostra as
+// alternativas como botões de resposta rápida.
+function splitOptions(content: string): { text: string; options: string[] } {
+  const full = /\[\[\s*OP(?:Ç|C)(?:Õ|O)ES\s*:\s*([^\]]*)\]\]\s*$/i.exec(content);
+  if (full) {
+    const options = (full[1] ?? "")
+      .split("|")
+      .map((o) => o.trim())
+      .filter((o) => o.length > 0 && o.length <= 60)
+      .slice(0, 5);
+    return { text: content.slice(0, full.index).trimEnd(), options };
+  }
+  const partial = /\[\[[^\]]*$/.exec(content);
+  if (partial) return { text: content.slice(0, partial.index).trimEnd(), options: [] };
+  return { text: content, options: [] };
+}
+
 const REFINEMENT_SUGGESTIONS = [
   "Deixe o ritmo dos dias um pouco mais leve",
   "Sugira mais opções gastronômicas locais",
@@ -231,6 +249,11 @@ export function TripChat({
   );
 
   const hasItinerary = firstItineraryIndex >= 0;
+  const lastMessage = messages[messages.length - 1];
+  const quickOptions =
+    lastMessage && lastMessage.role === "assistant" && !lastMessage.error
+      ? splitOptions(lastMessage.content).options
+      : [];
   const showUpsell =
     hasItinerary && !upsellHandled && !busy && trip.profile?.["service_type"] === "Apenas Passeios";
 
@@ -407,6 +430,20 @@ export function TripChat({
               onCancel={() => finishSwipe([])}
               onDone={finishSwipe}
             />
+          </div>
+        )}
+        {!swipeOpen && !gate && !busy && quickOptions.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Respostas rápidas">
+            {quickOptions.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="rounded-full border border-primary/40 bg-card px-4 py-2 text-sm text-primary shadow-xs transition hover:bg-primary/10"
+                onClick={() => void send(option)}
+              >
+                {option}
+              </button>
+            ))}
           </div>
         )}
         {!swipeOpen && !gate && !busy && !hasItinerary && (
@@ -613,7 +650,7 @@ export function Bubble({
         {role === "user" ? (
           <p className="whitespace-pre-wrap text-sm">{content}</p>
         ) : (
-          <Markdown content={content} />
+          <Markdown content={splitOptions(content).text} />
         )}
       </div>
       {role === "user" && (
