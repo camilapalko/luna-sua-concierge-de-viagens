@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import {
   extractLinks,
   extractSectionPlaceNames,
+  isMacroRegionDestination,
   updateDaysInRawContent,
   type Itinerary,
   type ItineraryActivity,
@@ -468,13 +469,53 @@ export function ItineraryView({
 
   const dayMapEntries = useMemo(() => {
     const primaryHotel = hotelPlaces[0];
+    const totalDays = itinerary.dias.length;
+    const canUseDestinationAsCity = Boolean(destination) && !isMacroRegionDestination(destination);
+
     return itinerary.dias.map((day, index) => {
       const match = /^Dia\s*\d+/i.exec(day.title);
+
+      // Descobre a cidade principal deste dia a partir de lugares que já vêm com ", Cidade"
+      // (ex.: "Projeto TAMAR, Praia do Forte" -> "Praia do Forte"), evitando anexar regiões
+      // genéricas como "Nordeste Brasileiro" ou "Europa".
+      let dayCity = canUseDestinationAsCity ? (destination ?? "") : "";
+      for (const act of day.activities) {
+        if (act.kind === "voo") continue;
+        for (const p of act.places) {
+          const commaIdx = p.indexOf(",");
+          if (commaIdx > 0) {
+            const candidateCity = p.slice(commaIdx + 1).trim();
+            if (candidateCity && !isMacroRegionDestination(candidateCity)) {
+              dayCity = candidateCity;
+              break;
+            }
+          }
+        }
+        if (dayCity && !canUseDestinationAsCity) break;
+      }
+
       const rawPlaces = day.activities
-        .flatMap((a) => a.places)
-        .map((p) => (destination && !p.includes(",") ? `${p}, ${destination}` : p));
+        .flatMap((act) => {
+          if (act.kind === "voo" && act.places.length >= 2) {
+            // Em dias de chegada (Dia 1), mantém só o aeroporto de desembarque no destino;
+            // em dias de retorno (último dia), mantém só o aeroporto local de embarque,
+            // evitando traçar rota terrestre de 2.000 km até a cidade de origem.
+            if (index === 0) return [act.places[act.places.length - 1]!];
+            if (totalDays > 1 && index === totalDays - 1) return [act.places[0]!];
+          }
+          return act.places;
+        })
+        .map((p) => {
+          const trimmed = p.trim();
+          if (!trimmed) return "";
+          if (trimmed.includes(",") || !dayCity) return trimmed;
+          if (trimmed.toLowerCase().includes(dayCity.toLowerCase())) return trimmed;
+          return `${trimmed}, ${dayCity}`;
+        })
+        .filter(Boolean);
+
       const uniqueDayPlaces = Array.from(new Set(rawPlaces));
-      // Se o dia tem só 1 passeio, conecta a rota saindo do hotel principal até ele
+      // Se o dia tem só 1 passeio e o hotel é na mesma região, conecta a rota saindo do hotel
       const placeNames =
         uniqueDayPlaces.length === 1 && primaryHotel && primaryHotel !== uniqueDayPlaces[0]
           ? [primaryHotel, uniqueDayPlaces[0]!]
@@ -487,11 +528,22 @@ export function ItineraryView({
   }, [itinerary.dias, destination, hotelPlaces]);
 
   const overviewNames = useMemo(() => {
-    const mainDayStops = dayMapEntries
-      .map((d) => d.placeNames[0])
-      .filter((p): p is string => Boolean(p));
-    const combined = [...hotelPlaces.slice(0, 2), ...mainDayStops, ...restaurantPlaces.slice(0, 2)];
-    return Array.from(new Set(combined)).slice(0, 10);
+    // Monta a Visão geral em ordem cronológica real da viagem (1 marco principal por dia),
+    // evitando cabeçalhos de data e mantendo a sequência geográfica do Dia 1 ao último dia.
+    const chronologicalStops: string[] = [];
+    for (const dayEntry of dayMapEntries) {
+      const preferred =
+        dayEntry.placeNames.find((p) => !/\baeroporto\b/i.test(p)) ?? dayEntry.placeNames[0];
+      if (preferred && !chronologicalStops.includes(preferred)) {
+        chronologicalStops.push(preferred);
+      }
+    }
+    if (chronologicalStops.length < 2) {
+      for (const extra of [...hotelPlaces.slice(0, 3), ...restaurantPlaces.slice(0, 3)]) {
+        if (extra && !chronologicalStops.includes(extra)) chronologicalStops.push(extra);
+      }
+    }
+    return chronologicalStops.slice(0, 10);
   }, [hotelPlaces, dayMapEntries, restaurantPlaces]);
   const hotelActions = useMemo(
     () =>

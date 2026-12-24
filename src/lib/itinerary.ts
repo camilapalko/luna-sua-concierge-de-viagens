@@ -455,25 +455,57 @@ export function extractLinks(body: string): Array<{ label: string; url: string }
   return links;
 }
 
+const BROAD_REGION_DESTINATION =
+  /\b(europa|nordeste|sul\s+do\s+brasil|sudeste|centro-oeste|norte\s+do\s+brasil|am[eé]rica|caribe|[aá]sia|[aá]frica|oceania|oriente\s+m[eé]dio|brasil|mundo|internacional)\b/i;
+
+export function isMacroRegionDestination(destination?: string): boolean {
+  if (!destination) return false;
+  return BROAD_REGION_DESTINATION.test(destination.trim());
+}
+
+function stripParentheticalDateNotes(raw: string): string {
+  return raw
+    .replace(
+      /\s*\((?:[^)]*\d{1,2}\/\d{1,2}[^)]*|[^)]*\b(?:noites?|dias?|di[aá]rias?|check-?in|check-?out)\b[^)]*)\)\s*/gi,
+      " ",
+    )
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 // Extrai nomes de lugares de uma seção (tanto de imagens ![Nome](url) quanto
-// de títulos **Nome do Hotel/Restaurante** quando não há foto), garantindo que
-// o mapa sempre tenha paradas mesmo sem imagens resolvidas.
+// de itens de lista - **Nome do Hotel/Restaurante** quando não há foto),
+// ignorando cabeçalhos ### **Cidade (datas)** para nunca poluir as rotas.
 export function extractSectionPlaceNames(body: string, destinationFallback?: string): string[] {
   const names: string[] = [];
+  const shouldQualify =
+    Boolean(destinationFallback) && !isMacroRegionDestination(destinationFallback);
+
   const pushUnique = (raw: string) => {
-    const clean = raw.replace(/[:.,;!?]+$/, "").trim();
+    const clean = stripParentheticalDateNotes(raw)
+      .replace(/[:.,;!?]+$/, "")
+      .trim();
     if (!clean || GENERIC_BOLD_LABEL.test(clean)) return;
-    if (/^(cidade|trecho|localiza[cç][aã]o|bairro|di[aá]ria|faixa|estilo)/i.test(clean)) return;
+    if (/^(cidade|trecho|localiza[cç][aã]o|bairro|di[aá]ria|faixa|estilo|per[ií]odo)/i.test(clean))
+      return;
     const qualified =
-      destinationFallback && !clean.includes(",") ? `${clean}, ${destinationFallback}` : clean;
+      shouldQualify && destinationFallback && !clean.includes(",")
+        ? `${clean}, ${destinationFallback}`
+        : clean;
     if (!names.includes(qualified)) names.push(qualified);
   };
 
   for (const imgName of extractImageNames(body)) {
     pushUnique(imgName);
   }
-  for (const m of body.matchAll(/(?:^|\n)\s*(?:[-*]\s+|###\s+)?\*\*([^*]{3,70})\*\*/g)) {
+  // Prioriza itens em lista (- **Hotel X** / * **Restaurante Y**), pulando ### **Cidade (10/12 a 13/12)**
+  for (const m of body.matchAll(/(?:^|\n)\s*[-*]\s+\*\*([^*]{3,70})\*\*/g)) {
     if (m[1]) pushUnique(m[1]);
+  }
+  if (names.length === 0) {
+    for (const m of body.matchAll(/(?:^|\n)(?!\s*#)\s*\*\*([^*]{3,70})\*\*/g)) {
+      if (m[1]) pushUnique(m[1]);
+    }
   }
   return names;
 }

@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "leaflet/dist/leaflet.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -330,4 +331,82 @@
     background-color: var(--color-border);
     border-radius: 9999px;
   }
+}
+
+/* Pinos numerados e popups editoriais do Mapa de Rotas da Luna */
+.luna-map-container {
+  font-family: var(--font-sans);
+  background: #f3efe8;
+}
+
+.luna-map-container .leaflet-control-attribution {
+  font-size: 10px;
+  background: rgba(249, 245, 239, 0.82);
+  backdrop-filter: blur(8px);
+  color: #5b6478;
+  border-top-left-radius: 8px;
+  padding: 2px 6px;
+}
+
+.luna-map-pin-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.luna-map-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: #1a2240;
+  color: #f9f5ef;
+  border: 2px solid #f9f5ef;
+  box-shadow: 0 6px 16px rgba(26, 34, 64, 0.32);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.luna-map-pin--endpoint {
+  width: 34px;
+  height: 34px;
+  background: #1a2240;
+  border: 2.5px solid #c9a84c;
+  box-shadow:
+    0 0 0 4px rgba(201, 168, 76, 0.24),
+    0 6px 18px rgba(26, 34, 64, 0.36);
+}
+
+.luna-map-pin--active {
+  transform: scale(1.16);
+  border-color: #c9a84c;
+  box-shadow:
+    0 0 0 6px rgba(201, 168, 76, 0.34),
+    0 8px 20px rgba(26, 34, 64, 0.42);
+}
+
+.luna-map-container .leaflet-popup-content-wrapper {
+  background: rgba(249, 245, 239, 0.96);
+  backdrop-filter: blur(12px);
+  color: #1a2240;
+  border: 1px solid rgba(201, 168, 76, 0.38);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(26, 34, 64, 0.18);
+  padding: 2px;
+}
+
+.luna-map-container .leaflet-popup-tip {
+  background: rgba(249, 245, 239, 0.96);
+}
+
+.luna-map-container .leaflet-popup-content {
+  margin: 10px 12px;
+  font-family: var(--font-sans);
+  font-weight: 400;
 }
