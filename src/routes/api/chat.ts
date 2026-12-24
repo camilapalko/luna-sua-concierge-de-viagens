@@ -322,7 +322,7 @@ export const Route = createFileRoute("/api/chat")({
           : looksLikeItineraryAttempt(full);
 
         if (needsReformat) {
-          const REFORMAT_INSTRUCTION = `Sua resposta anterior fechou a viagem FORA do formato oficial do app. Reescreva tudo estritamente no formato oficial do roteiro completo, sem fazer nenhuma pergunta e sem nenhum comentário antes ou depois. A primeira linha deve ser exatamente "${ITINERARY_MARKER}", seguida das seções de nível 2 exigidas, com "### Dia N – ..." e os marcadores [voo]/[refeição]/[passeio]/[transporte].
+          const REFORMAT_INSTRUCTION = `Sua resposta anterior fechou a viagem FORA do formato oficial do app. Reescreva tudo estritamente no formato oficial do roteiro completo, sem fazer nenhuma pergunta e sem nenhum comentário antes ou depois. A primeira linha deve ser exatamente "${ITINERARY_MARKER}", seguida das seções de nível 2 exigidas, com "### Dia N: título do dia" (dois pontos, nunca travessão) e os marcadores [voo]/[refeição]/[passeio]/[transporte].
 
 IMPORTANTE — ANCORAGEM: mesmo que suas respostas anteriores nesta mesma conversa tenham usado títulos diferentes (ex.: "Roteiro Detalhado", "Resumo da Viagem", "Links Úteis", "Recomendações Importantes", tabelas de custo, ou qualquer outra estrutura própria), IGNORE esses títulos anteriores — eles estavam errados. Use exatamente os 9 títulos listados abaixo, com essas palavras e emojis exatos, nesta ordem exata, mesmo que isso signifique usar um título diferente do que você mesma usou antes nesta conversa:
 
@@ -357,6 +357,8 @@ REGRAS:
    - Câmbio e Conta Global (em viagens internacionais): [Wise](https://wise.com/br/) e [Nomad](https://www.nomadglobal.com/)
    - Transfer e Guarda-Volumes: [Kiwitaxi · Transfer Aeroporto](https://www.kiwitaxi.com/), [Welcome Pickups · Transfer Receptivo](https://www.welcomepickups.com/), [Radical Storage · Guarda-Volumes de Malas](https://radicalstorage.com/pt) e [Bounce / Nannybag · Guarda-Volumes](https://pt.bounce.com/)
    NUNCA use um domínio fora dessa lista, mesmo que uma agência/empresa específica tenha sido mencionada em texto na conversa — o link sempre vai para um dos domínios acima.
+
+REGRAS DE QUALIDADE (obrigatórias): (a) em Viagem Completa, o primeiro item do Dia 1 é um item [voo] de ida com companhia, duração aproximada e estimativa em R$ por pessoa (ida e volta), e o último item do último dia é um [voo] de volta; em Apenas Passeios não use [voo]. (b) Os links Kayak Voos e Skyscanner usam os códigos IATA da rota nos formatos indicados acima, sem os trechos de data quando as datas não estão definidas. (c) Se a soma estimada de voo, hospedagem, passeios e alimentação passar do orçamento por pessoa do perfil, o PRIMEIRO item de "Dicas Finais" é "**Atenção ao orçamento:**" com quanto passa e 2 ou 3 ajustes concretos. (d) No máximo 3 itens [passeio] por dia no ritmo Moderado (2 no Relaxado, 5 no Intenso); atrações escolhidas que não couberem vão para um item "**Ficaram de fora:**" em "Dicas Finais". (e) Nenhum travessão (— ou –) em nenhum texto; português do Brasil natural e nomes de lugares corretos. (f) Seguro viagem, visto e vacina só são "obrigatórios" se forem exigidos de brasileiros no destino: para brasileiros no espaço Schengen o seguro é recomendado, não exigido. Para destinos Schengen cite o EES (digitais e foto na primeira entrada) e diga que o ETIAS ainda não está em vigor e que a data deve ser conferida no site oficial da UE, sem inventar datas.
 
 Responda somente com o roteiro reformatado.`;
 
