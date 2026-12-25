@@ -150,7 +150,8 @@ function PerfilPage() {
       void queryClient.invalidateQueries({ queryKey: ["my-profile", session?.user.id] });
       toast.success("Perfil salvo! Suas próximas viagens já começam com essas preferências.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não consegui salvar seu perfil.");
+      console.error("saveMyProfile:", error);
+      toast.error("Não consegui salvar seu perfil agora. Tente de novo em instantes.");
     } finally {
       setSaving(false);
     }

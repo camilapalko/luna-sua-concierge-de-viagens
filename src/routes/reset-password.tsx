@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { authErrorMessage } from "@/lib/auth-errors";
 import { useSession } from "@/hooks/useSession";
 
 export const Route = createFileRoute("/reset-password")({
@@ -35,10 +36,10 @@ function ResetPasswordPage() {
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(authErrorMessage(error));
       return;
     }
-    toast.success("Senha atualizada! Você já está conectada.");
+    toast.success("Senha atualizada! Você já pode continuar.");
     void navigate({ to: "/chat", replace: true });
   }
 
