@@ -67,6 +67,25 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [hasSavedIntake, setHasSavedIntake] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(true);
+
+  // Esconde "Continuar com Google" enquanto o provedor estiver desligado no
+  // Supabase: sem isso, o clique cai numa tela de erro em código.
+  useEffect(() => {
+    const base = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
+    const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
+    if (!base || !key) return;
+    let alive = true;
+    fetch(`${base}/auth/v1/settings`, { headers: { apikey: key } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((settings: { external?: { google?: boolean } } | null) => {
+        if (alive && settings?.external?.google === false) setGoogleEnabled(false);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -172,18 +191,25 @@ function AuthPage() {
           </div>
         )}
 
-        <Button
-          variant="outline"
-          className="mt-6 min-h-11 w-full rounded-xl"
-          onClick={() => void google()}
-        >
-          <GoogleIcon />
-          Continuar com Google
-        </Button>
+        {googleEnabled ? (
+          <>
+            <Button
+              variant="outline"
+              className="mt-6 min-h-11 w-full rounded-xl"
+              onClick={() => void google()}
+            >
+              <GoogleIcon />
+              Continuar com Google
+            </Button>
 
-        <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="h-px flex-1 bg-border" /> ou <span className="h-px flex-1 bg-border" />
-        </div>
+            <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" /> ou{" "}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        ) : (
+          <div className="mt-6" />
+        )}
 
         <Tabs defaultValue={hasSavedIntake ? "criar" : "entrar"}>
           <TabsList className="grid h-11 w-full grid-cols-2">
