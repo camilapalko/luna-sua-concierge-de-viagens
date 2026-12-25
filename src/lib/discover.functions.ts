@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { fetchWithDeadline } from "@/lib/deadline";
 import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -44,16 +45,6 @@ function normalizeRegion(value: string): string {
 function isBroadDestination(value: string): boolean {
   const norm = normalizeRegion(value);
   return !norm || BROAD_REGIONS.has(norm);
-}
-
-async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
-  let res = await fetch(url, init);
-  for (const delay of [800, 1800, 3500]) {
-    if (res.status !== 429 && res.status < 500) break;
-    await new Promise((r) => setTimeout(r, delay));
-    res = await fetch(url, init);
-  }
-  return res;
 }
 
 /**
@@ -109,20 +100,24 @@ REGRAS ESTRITAS:
 4. Responda SOMENTE um JSON válido no formato: {"cities": ["Cidade 1, País", "Cidade 2, País"]}`;
 
       try {
-        const res = await fetchWithRetry(GEMINI_CHAT_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${aiKey}`,
+        const res = await fetchWithDeadline(
+          GEMINI_CHAT_URL,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${aiKey}`,
+            },
+            body: JSON.stringify({
+              model: GEMINI_MODEL,
+              messages: [{ role: "user", content: prompt }],
+              stream: false,
+              max_tokens: 400,
+              reasoning_effort: "low",
+            }),
           },
-          body: JSON.stringify({
-            model: GEMINI_MODEL,
-            messages: [{ role: "user", content: prompt }],
-            stream: false,
-            max_tokens: 400,
-            reasoning_effort: "low",
-          }),
-        });
+          { totalMs: 10_000 },
+        );
         if (res.ok) {
           const json = (await res.json()) as {
             choices?: Array<{ message?: { content?: string } }>;
@@ -186,17 +181,21 @@ export const discoverAttractions = createServerFn({ method: "POST" })
     const days = (data.days ?? "").slice(0, 40) || "não informado";
     const prompt = `Liste 10 atrações ou experiências reais e emblemáticas LOCALIZADAS ESTRITAMENTE EM "${destination}" (apenas dentro dessa cidade/região específica ou bate-volta imediato; NUNCA inclua lugares de outros países nem de outras cidades distantes), variadas (pontos históricos, natureza, cultura, gastronomia, passeios locais), priorizando os interesses: ${interests}. Duração da viagem: ${days}. Devolva SOMENTE um JSON válido (sem markdown): um array de objetos {"name": "Nome oficial da atração, Cidade", "category": "Categoria curta", "blurb": "Frase curta em português do Brasil (máx. 90 caracteres) dizendo por que vale a pena"}.`;
     try {
-      const res = await fetchWithRetry(GEMINI_CHAT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
-        body: JSON.stringify({
-          model: GEMINI_MODEL,
-          messages: [{ role: "user", content: prompt }],
-          stream: false,
-          max_tokens: 4096,
-          reasoning_effort: "low",
-        }),
-      });
+      const res = await fetchWithDeadline(
+        GEMINI_CHAT_URL,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
+          body: JSON.stringify({
+            model: GEMINI_MODEL,
+            messages: [{ role: "user", content: prompt }],
+            stream: false,
+            max_tokens: 4096,
+            reasoning_effort: "low",
+          }),
+        },
+        { totalMs: 30_000 },
+      );
       if (!res.ok) {
         console.error(`discoverAttractions: HTTP ${res.status}`);
         return { attractions: [] };

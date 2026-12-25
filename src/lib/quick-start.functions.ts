@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
-import { INTAKE_QUESTIONS, type Answers } from "@/lib/intake";
+import { fetchWithDeadline } from "@/lib/deadline";
+import { DATES_UNKNOWN, INTAKE_QUESTIONS, type Answers } from "@/lib/intake";
 
 // Campos que o modo "conte com suas palavras" tenta preencher de uma vez só,
 // a partir de uma frase livre (ex.: "lua de mel de 5 dias em Paris, orcamento
@@ -17,9 +18,13 @@ const ALLOWED_VALUES: Record<string, string[]> = {
   travelers: optionsFor("travelers"),
   budget: optionsFor("budget"),
   interests: optionsFor("interests"),
+  travel_month: optionsFor("travel_month"),
 };
 
-const FREE_TEXT_FIELDS = ["origin", "destination", "trip_duration"];
+const FREE_TEXT_FIELDS = ["origin", "destination", "trip_duration", "budget_per_person"];
+
+// Se a IA não responder nesse prazo, seguimos com o que as regras simples pegaram.
+const PARSE_DEADLINE_MS = 12_000;
 
 export type QuickStartAnswers = Partial<Answers>;
 
@@ -33,7 +38,7 @@ function sanitize(raw: unknown): QuickStartAnswers {
   const result: QuickStartAnswers = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (FREE_TEXT_FIELDS.includes(key) && typeof value === "string" && value.trim()) {
-      result[key] = value.trim();
+      result[key] = value.trim().slice(0, 120);
       continue;
     }
     const allowed = ALLOWED_VALUES[key];
@@ -60,6 +65,29 @@ function heuristicParse(text: string): QuickStartAnswers {
   const t = text.toLowerCase();
   const dur = /(\d+)\s*(dias?|noites?|semanas?)/.exec(t);
   if (dur) result["trip_duration"] = `${dur[1]} ${dur[2]}`;
+  const plain = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const month = (ALLOWED_VALUES["travel_month"] ?? []).find((m) => {
+    const name = m
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    return name !== "ainda nao sei" && new RegExp(`\\b${name}\\b`).test(plain);
+  });
+  if (month) result["travel_month"] = month;
+  const money = /(?:r\$\s*)?(\d+(?:[.,]\d+)?)\s*(mil)\b|r\$\s*(\d[\d.]*)/.exec(t);
+  if (money) {
+    const value = money[2]
+      ? Number(money[1]!.replace(",", ".")) * 1000
+      : Number((money[3] ?? "").replace(/\./g, ""));
+    if (Number.isFinite(value) && value >= 100) {
+      result["budget_per_person"] = `Até R$ ${Math.round(value).toLocaleString("pt-BR")}`;
+    }
+  }
+  const from =
+    /(?:saindo|partindo|sa[ií]da) d[eoa]s? ([A-ZÀ-Ú][\wÀ-ú]*(?: (?:d[eoa]s? )?[A-ZÀ-Ú][\wÀ-ú]*)*)/.exec(
+      text,
+    );
+  if (from) result["origin"] = from[1]!;
   const travelers = ALLOWED_VALUES["travelers"] ?? [];
   const pick = (v: string) => (travelers.includes(v) ? v : undefined);
   if (/crian[cç]|filh|fam[ií]lia/.test(t)) {
@@ -88,19 +116,10 @@ function heuristicParse(text: string): QuickStartAnswers {
   return result;
 }
 
-// Tenta de novo (com espera crescente) quando o Gemini responde 429/5xx --
-// mesma ideia do chat principal. Sem isso, um pico de demanda momentaneo
-// fazia o texto livre "nao entender nada" mesmo com uma descricao clara.
-async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
-  const delaysMs = [800, 1800, 3500];
-  let res = await fetch(url, init);
-  for (const delay of delaysMs) {
-    if (res.status !== 429 && res.status < 500) break;
-    console.error(`parseQuickStart: HTTP ${res.status}, tentando de novo em ${delay}ms`);
-    await new Promise((resolve) => setTimeout(resolve, delay));
-    res = await fetch(url, init);
-  }
-  return res;
+// Quem disse o mês e a duração já respondeu "quando": não precisa abrir o calendário.
+function withDates(answers: QuickStartAnswers): QuickStartAnswers {
+  if (!answers["travel_month"] || !answers["trip_duration"]) return answers;
+  return { ...answers, dates: DATES_UNKNOWN };
 }
 
 // Interpreta uma descricao livre de viagem e devolve so os campos que a IA
@@ -114,7 +133,7 @@ export const parseQuickStart = createServerFn({ method: "POST" })
     const aiKey = process.env["GEMINI_API_KEY"];
     const text = data.text.trim();
     if (!text) return {};
-    const base = heuristicParse(text);
+    const base = withDates(heuristicParse(text));
     if (!aiKey) return base;
 
     const [{ getRequest }, { checkRateLimit, clientKeyFromRequest }] = await Promise.all([
@@ -136,6 +155,8 @@ export const parseQuickStart = createServerFn({ method: "POST" })
 - "destination": destino, texto livre
 - "trip_duration": duracao aproximada, texto livre (ex.: "5 dias")
 - "travelers": um destes valores exatos: ${quoted(ALLOWED_VALUES["travelers"] ?? [])}
+- "budget_per_person": orcamento por pessoa em reais, texto curto (ex.: "Até R$ 5.000"), so se a pessoa citou um valor
+- "travel_month": um destes valores exatos: ${quoted(ALLOWED_VALUES["travel_month"] ?? [])}
 - "budget": um destes valores exatos: ${quoted(ALLOWED_VALUES["budget"] ?? [])}
 - "interests": lista com um ou mais destes valores exatos: ${quoted(ALLOWED_VALUES["interests"] ?? [])}
 
@@ -144,17 +165,21 @@ Omita qualquer campo que nao conseguir inferir com confianca da descricao. Nunca
 Descricao: "${text}"`;
 
     try {
-      const res = await fetchWithRetry(GEMINI_CHAT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
-        body: JSON.stringify({
-          model: GEMINI_MODEL,
-          messages: [{ role: "user", content: prompt }],
-          stream: false,
-          max_tokens: 2048,
-          reasoning_effort: "low",
-        }),
-      });
+      const res = await fetchWithDeadline(
+        GEMINI_CHAT_URL,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey}` },
+          body: JSON.stringify({
+            model: GEMINI_MODEL,
+            messages: [{ role: "user", content: prompt }],
+            stream: false,
+            max_tokens: 2048,
+            reasoning_effort: "low",
+          }),
+        },
+        { totalMs: PARSE_DEADLINE_MS },
+      );
       if (!res.ok) {
         const bodyText = await res.text().catch(() => "");
         console.error(
@@ -172,7 +197,7 @@ Descricao: "${text}"`;
         return base;
       }
       const parsed = JSON.parse(match[0]) as unknown;
-      return { ...base, ...sanitize(parsed) };
+      return withDates({ ...base, ...sanitize(parsed) });
     } catch (error) {
       console.error("parseQuickStart: erro inesperado", error);
       return base;
