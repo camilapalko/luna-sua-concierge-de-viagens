@@ -236,7 +236,7 @@ async function geocodePlaceLive(
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=pt-BR&q=${encodeURIComponent(query)}`;
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "LunaConciergeViagens/1.0 (https://luna-travel-concierge.lovable.app)",
+        "User-Agent": "LunaConciergeViagens/1.0 (https://lunaviagens.com)",
       },
     });
     if (res.ok) {

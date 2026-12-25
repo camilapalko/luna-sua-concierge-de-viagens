@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { LunaAvatar } from "@/components/LunaAvatar";
 import { DESTINATION_GUIDES, type DestinationGuide } from "@/lib/destination-guides";
 import { trackStep } from "@/lib/funnel";
+import { SITE_URL } from "@/lib/site";
 
 export const Route = createFileRoute("/destinos/")({
   head: () => ({
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/destinos/")({
           "Melhor época, duração ideal, segredos de curadoria e roteiros sob medida no Brasil e no mundo.",
       },
     ],
+    links: [{ rel: "canonical", href: `${SITE_URL}/destinos` }],
   }),
   component: DestinosCatalogPage,
 });

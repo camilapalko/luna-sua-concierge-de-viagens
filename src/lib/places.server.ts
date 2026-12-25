@@ -68,129 +68,85 @@ async function fetchFromGoogle(query: string, apiKey: string): Promise<PlaceLook
   };
 }
 
-export async function resolvePlacePhotoUrl(rawQuery: string): Promise<string> {
-  return resolveOne(rawQuery);
-}
+// Chamadas externas por foto nova: busca, imagem, envio ao Storage e URL assinada.
+const CALLS_PER_NEW_PHOTO = 4;
 
-async function resolveOne(rawQuery: string): Promise<string> {
-  const query = rawQuery.trim();
-  const cacheKey = normalizeQuery(query);
+// Resolve várias fotos de uma vez gastando o mínimo de chamadas externas: UMA
+// leitura do cache e UMA gravação para o lote inteiro. O plano grátis da
+// Cloudflare corta o pedido em 50 chamadas; o que passar de `maxNew` fica sem
+// foto agora e é buscado na próxima vez.
+export async function resolvePhotoUrls(
+  rawQueries: string[],
+  maxNew: number,
+): Promise<Map<string, string>> {
+  const urls = new Map<string, string>();
   const apiKey = process.env["GOOGLE_MAPS_API_KEY"];
+  const keys = Array.from(new Set(rawQueries.map(normalizeQuery).filter(Boolean)));
+  if (!apiKey || keys.length === 0) return urls;
 
-  if (apiKey) {
-    const { data: cached } = await supabaseAdmin
-      .from("place_photos")
-      .select("photo_url")
-      .eq("query", cacheKey)
-      .maybeSingle();
-    if (cached?.photo_url && !/loremflickr\.com/i.test(cached.photo_url)) {
-      return cached.photo_url;
-    }
-
-    try {
-      const result = await fetchFromGoogle(query, apiKey);
-      if (result) {
-        await supabaseAdmin.from("place_photos").upsert(
-          {
-            query: cacheKey,
-            google_place_id: result.placeId,
-            photo_url: result.photoUrl,
-            lat: result.lat,
-            lng: result.lng,
-          },
-          { onConflict: "query" },
-        );
-        return result.photoUrl;
-      }
-    } catch {
-      // silencioso: sem foto confirmada, exibe card editorial sem imagem falsa
+  const { data: cached } = await supabaseAdmin
+    .from("place_photos")
+    .select("query, photo_url")
+    .in("query", keys);
+  for (const row of cached ?? []) {
+    if (row.photo_url && !/loremflickr\.com/i.test(row.photo_url)) {
+      urls.set(row.query, row.photo_url);
     }
   }
 
-  return "";
+  const missing = keys.filter((key) => !urls.has(key)).slice(0, Math.max(0, maxNew));
+  const found = await Promise.all(
+    missing.map(async (key) => ({
+      key,
+      result: await fetchFromGoogle(key, apiKey).catch(() => null),
+    })),
+  );
+  const rows = found.flatMap(({ key, result }) => {
+    if (!result) return [];
+    urls.set(key, result.photoUrl);
+    return [
+      {
+        query: key,
+        google_place_id: result.placeId,
+        photo_url: result.photoUrl,
+        lat: result.lat,
+        lng: result.lng,
+      },
+    ];
+  });
+  if (rows.length > 0) {
+    const { error } = await supabaseAdmin
+      .from("place_photos")
+      .upsert(rows, { onConflict: "query" });
+    if (error) console.error("place_photos: falha ao gravar cache", error.message);
+  }
+  return urls;
+}
+
+/** Quantas fotos novas cabem no pedido, dado o número de chamadas ainda livres. */
+export function newPhotosWithin(callsLeft: number): number {
+  return Math.max(0, Math.floor((callsLeft - 2) / CALLS_PER_NEW_PHOTO));
+}
+
+export function photoFor(urls: Map<string, string>, query: string): string {
+  return urls.get(normalizeQuery(query)) ?? "";
 }
 
 // Troca cada marcador {{FOTO: Nome do Lugar, Cidade}} do roteiro por uma
 // imagem markdown apenas quando há foto real verificada do local no Google
 // Places. Quando não há foto confirmada, remove o marcador de forma limpa em
-// vez de exibir foto aleatória de outro lugar.
-export async function resolvePlacePhotos(content: string): Promise<string> {
-  const matches = Array.from(content.matchAll(FOTO_MARKER));
-  if (matches.length === 0) return content;
-
-  const uniqueQueries = Array.from(new Set(matches.map((m) => m[1]!.trim())));
-  const resolved = new Map<string, string>();
-  await Promise.all(
-    uniqueQueries.map(async (query) => {
-      resolved.set(query, await resolveOne(query));
-    }),
-  );
-
+// vez de exibir foto aleatória de outro lugar. Nunca lança erro: foto é extra.
+//
+// Os marcadores {{LOCAL: ...}} não são resolvidos aqui: o mapa busca as
+// coordenadas sob demanda, dia a dia (getPlaceCoordinates em trips.functions).
+export async function resolvePlacePhotos(content: string, maxNew: number): Promise<string> {
+  const names = Array.from(content.matchAll(FOTO_MARKER)).map((m) => m[1]!.trim());
+  if (names.length === 0) return content;
+  const urls = await resolvePhotoUrls(names, maxNew).catch(() => new Map<string, string>());
   return content
     .replace(FOTO_MARKER, (_match, name: string) => {
-      const trimmed = name.trim();
-      const url = resolved.get(trimmed) ?? "";
-      return url ? `![${trimmed}](${url})` : "";
+      const url = photoFor(urls, name);
+      return url ? `![${name.trim()}](${url})` : "";
     })
     .replace(/\n{3,}/g, "\n\n");
-}
-
-const LOCAL_MARKER = /\{\{LOCAL:\s*([^}]+)\}\}/g;
-
-// Resolve marcadores {{LOCAL: Nome, Cidade}} usados nos passeios do roteiro
-// dia a dia — só guarda coordenadas no cache (sem baixar foto, mais barato),
-// pra alimentar o seletor de dia do mapa da viagem. NÃO reescreve o
-// conteúdo: o marcador continua no texto salvo, e é removido só na hora de
-// exibir (parseDays em itinerary.ts) — assim sempre dá pra re-derivar quais
-// lugares aparecem em cada dia.
-export async function resolvePlaceLocations(content: string): Promise<void> {
-  const apiKey = process.env["GOOGLE_MAPS_API_KEY"];
-  if (!apiKey) return;
-
-  const matches = Array.from(content.matchAll(LOCAL_MARKER));
-  if (matches.length === 0) return;
-
-  const uniqueQueries = Array.from(new Set(matches.map((m) => m[1]!.trim())));
-  await Promise.all(
-    uniqueQueries.map(async (rawQuery) => {
-      const query = rawQuery.trim();
-      const cacheKey = normalizeQuery(query);
-      const { data: cached } = await supabaseAdmin
-        .from("place_photos")
-        .select("query")
-        .eq("query", cacheKey)
-        .maybeSingle();
-      if (cached) return;
-
-      try {
-        const searchRes = await fetch("https://places.googleapis.com/v1/places:searchText", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Goog-Api-Key": apiKey,
-            "X-Goog-FieldMask": "places.id,places.location",
-          },
-          body: JSON.stringify({ textQuery: query, maxResultCount: 1 }),
-        });
-        if (!searchRes.ok) return;
-        const searchData = (await searchRes.json()) as {
-          places?: Array<{ id?: string; location?: { latitude?: number; longitude?: number } }>;
-        };
-        const place = searchData.places?.[0];
-        if (!place?.id || !place.location) return;
-
-        await supabaseAdmin.from("place_photos").upsert(
-          {
-            query: cacheKey,
-            google_place_id: place.id,
-            lat: place.location.latitude ?? null,
-            lng: place.location.longitude ?? null,
-          },
-          { onConflict: "query" },
-        );
-      } catch {
-        // silencioso: esse lugar só não aparece no mapa, sem quebrar nada
-      }
-    }),
-  );
 }

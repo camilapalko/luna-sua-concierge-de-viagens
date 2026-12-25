@@ -15,7 +15,7 @@ import { ShareTripPanel } from "@/components/ShareTripPanel";
 import { TripProfileDialog } from "@/components/TripProfileDialog";
 import { LunaPortrait } from "@/components/LunaAvatar";
 import { useLunaSkin } from "@/lib/luna-skins";
-import { findLatestItinerary } from "@/lib/itinerary";
+import { findLatestItinerary, isItineraryMessage, parseItinerary } from "@/lib/itinerary";
 import { loadOfflineTrip, saveOfflineTrip } from "@/lib/offline-cache";
 import {
   getTrip,
@@ -116,7 +116,11 @@ function TripPage() {
     const extra = liveMessages.filter(
       (lm) => !base.some((m) => m.role === lm.role && m.content === lm.content),
     );
-    return findLatestItinerary([...base, ...extra]);
+    const fromChat = findLatestItinerary([...base, ...extra]);
+    if (fromChat) return fromChat;
+    // Reserva: a cópia guardada na própria viagem, caso a mensagem não tenha sido gravada.
+    const stored = activeData?.trip.itinerary_content;
+    return stored && isItineraryMessage(stored) ? parseItinerary(stored) : null;
   }, [liveMessages, activeData]);
 
   useEffect(() => {

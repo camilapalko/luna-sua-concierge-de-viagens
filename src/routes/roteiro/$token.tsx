@@ -17,6 +17,7 @@ export const Route = createFileRoute("/roteiro/$token")({
   head: () => ({
     meta: [
       { title: "Roteiro de viagem · Luna" },
+      { name: "robots", content: "noindex" },
       {
         name: "description",
         content: "Confira o roteiro de viagem completo, organizado pela Luna.",

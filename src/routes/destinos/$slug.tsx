@@ -46,6 +46,7 @@ export const Route = createFileRoute("/destinos/$slug")({
         { property: "og:title", content: title },
         { property: "og:description", content: guide.tagline },
       ],
+      links: [{ rel: "canonical", href: `${SITE_URL}/destinos/${guide.slug}` }],
     };
   },
   component: DestinationDetailPage,
@@ -240,8 +241,8 @@ function DestinationDetailPage() {
             Pesquisar tarifas e disponibilidade em {guide.title}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Links diretos para nossos parceiros oficiais, pelo mesmo valor do site e sem custo
-            adicional.
+            A Luna pode receber comissão se você reservar por estes links, sem custo extra para
+            você.
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {partnerLinks.map((link) => {

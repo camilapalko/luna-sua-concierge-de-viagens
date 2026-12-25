@@ -25,6 +25,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useSession } from "@/hooks/useSession";
+import { SITE_URL } from "@/lib/site";
 
 // O globo 3D (cobe) e a vitrine (gsap) são pesados e ficam abaixo da dobra:
 // só são baixados e montados quando a pessoa chega perto deles na página.
@@ -82,6 +83,7 @@ export const Route = createFileRoute("/")({
           "Conte seus desejos e receba um roteiro sob medida com itinerário dia a dia, mapa, checklist e links de reserva.",
       },
     ],
+    links: [{ rel: "canonical", href: `${SITE_URL}/` }],
   }),
   component: Home,
 });
