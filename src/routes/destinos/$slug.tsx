@@ -16,6 +16,8 @@ import {
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
+import { MoonTimeline } from "@/components/MoonTimeline";
+import { TicketPerforation } from "@/components/TicketPerforation";
 import { LunaPortrait } from "@/components/LunaAvatar";
 import { getAffiliatePartnerMeta } from "@/lib/affiliates";
 import {
@@ -104,7 +106,7 @@ function DestinationDetailPage() {
             </Link>
           </Button>
 
-          <header className="card-luna border-[#C9A84C]/35 bg-[#F9F5EF]/75 p-7 sm:p-9">
+          <header className="card-luna relative border-[#C9A84C]/35 bg-[#F9F5EF]/75 p-7 sm:p-9">
             <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
               <div className="space-y-3">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A84C]/40 bg-background/85 px-3 py-1 text-xs text-primary">
@@ -122,7 +124,8 @@ function DestinationDetailPage() {
               </div>
             </div>
 
-            <div className="mt-6 grid gap-3 border-t border-[#C9A84C]/25 pt-5 sm:grid-cols-3">
+            <TicketPerforation className="-mx-7 mt-8 sm:-mx-9" />
+            <div className="grid gap-3 pt-7 sm:grid-cols-3">
               <div className="rounded-xl bg-background/75 p-3.5">
                 <p className="flex items-center gap-1.5 text-xs text-primary">
                   <Sun className="size-3.5 text-[#C9A84C]" /> Melhor época
@@ -206,18 +209,7 @@ function DestinationDetailPage() {
           <h2 className="flex items-center gap-2 font-display text-2xl font-normal">
             <Compass className="size-5 text-primary" /> Exemplo de ritmo dia a dia
           </h2>
-          <ol className="mt-5 space-y-5 border-l border-[#C9A84C]/50 pl-5">
-            {guide.sampleDays.map((block) => (
-              <li key={block.day} className="relative">
-                <span className="absolute -left-[25px] top-1.5 size-2.5 rounded-full bg-[#C9A84C]" />
-                <p className="text-xs uppercase tracking-widest text-primary">{block.day}</p>
-                <h3 className="mt-0.5 font-display text-xl font-normal">{block.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  {block.summary}
-                </p>
-              </li>
-            ))}
-          </ol>
+          <MoonTimeline steps={guide.sampleDays} />
         </section>
 
         {/* Segredos da curadoria */}
