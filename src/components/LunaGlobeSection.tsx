@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import createGlobe from "cobe";
 import { ArrowRight, CalendarDays, Compass, Globe2, MapPin, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TicketPerforation } from "@/components/TicketPerforation";
 import { trackStep } from "@/lib/funnel";
 
 type GlobeDestination = {
@@ -339,7 +340,7 @@ export function LunaGlobeSection() {
         <div className="lg:col-span-6">
           <article
             key={active.id}
-            className="luna-step-enter card-luna card-spotlight border-[#C9A84C]/35 bg-[#F9F5EF]/65 p-7 sm:p-8"
+            className="luna-step-enter card-luna card-spotlight border-[#C9A84C]/35 relative bg-[#F9F5EF]/65 p-7 sm:p-8"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A84C]/40 bg-background/80 px-3 py-1 text-xs text-primary">
@@ -369,7 +370,8 @@ export function LunaGlobeSection() {
               </ul>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#C9A84C]/25 pt-5">
+            <TicketPerforation className="-mx-7 mt-7 sm:-mx-8" />
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
               <div>
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
                   Melhor janela

@@ -37,6 +37,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TripMap } from "@/components/TripMap";
+import { TicketPerforation } from "@/components/TicketPerforation";
 import { PwaInstallButton } from "@/components/PwaInstallButton";
 import { downloadItineraryPdf } from "@/lib/itinerary-pdf";
 import { downloadItineraryIcs } from "@/lib/itinerary-ics";
@@ -654,12 +655,14 @@ function DayByDaySection({
 export function ItineraryView({
   itinerary,
   destination,
+  origin,
   rawDates,
   storageKey,
   onEditDays,
 }: {
   itinerary: Itinerary;
   destination?: string;
+  origin?: string | null | undefined;
   rawDates?: unknown;
   storageKey?: string;
   onEditDays?: ((rawContent: string) => Promise<void>) | undefined;
@@ -782,60 +785,88 @@ export function ItineraryView({
 
   return (
     <div className="space-y-6">
-      <header className="luna-itinerary-reveal rounded-2xl border border-[#C9A84C]/30 bg-gradient-to-br from-primary/12 via-secondary/45 to-accent/35 p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-normal uppercase tracking-widest text-primary">Luna</p>
-            <h2 className="mt-1 font-display text-3xl font-normal">Seu roteiro completo</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Tudo organizado: documentos, dia a dia, restaurantes, reservas e checklist.
+      <header className="luna-itinerary-reveal card-luna relative border-[#C9A84C]/35 bg-[#F9F5EF] p-6 sm:p-8">
+        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+          <p>Seu roteiro está pronto</p>
+          {liveDays.length > 0 && (
+            <p>
+              {liveDays.length} {liveDays.length === 1 ? "dia" : "dias"}
             </p>
-          </div>
-          {destination && (
-            <div className="flex flex-wrap items-center gap-2">
-              <PwaInstallButton />
-              <DownloadCalendarButton
-                itinerary={effectiveItinerary}
-                destination={destination}
-                rawDates={rawDates}
-              />
-              <DownloadPdfButton itinerary={effectiveItinerary} destination={destination} />
-            </div>
           )}
         </div>
-
-        <div className="mt-5 grid gap-2.5 border-t border-[#C9A84C]/25 pt-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl bg-background/75 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary">
-              <Sun className="size-3.5 text-[#C9A84C]" /> Clima na época
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-foreground">
-              {destinationBrief.climate}
-            </p>
-          </div>
-          <div className="rounded-xl bg-background/75 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary">
-              <Coins className="size-3.5 text-[#C9A84C]" /> Moeda e pagamento
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-foreground">
-              {destinationBrief.currency}
-            </p>
-          </div>
-          <div className="rounded-xl bg-background/75 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary">
-              <PlugZap className="size-3.5 text-[#C9A84C]" /> Tomada e voltagem
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-foreground">{destinationBrief.power}</p>
-          </div>
-          <div className="rounded-xl bg-background/75 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary">
-              <Clock className="size-3.5 text-[#C9A84C]" /> Fuso horário
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-foreground">
-              {destinationBrief.timezone}
-            </p>
-          </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-5">
+          {origin && (
+            <>
+              <p className="font-display text-3xl font-normal text-foreground sm:text-5xl">
+                {origin}
+              </p>
+              <span
+                aria-hidden="true"
+                className="flex items-center gap-3 text-[#C9A84C] sm:min-w-16 sm:flex-1"
+              >
+                <span className="hidden flex-1 border-t border-dashed border-[#C9A84C]/70 sm:block" />
+                <Plane className="size-5 rotate-45" strokeWidth={1.4} />
+                <span className="hidden flex-1 border-t border-dashed border-[#C9A84C]/70 sm:block" />
+              </span>
+            </>
+          )}
+          <h2 className="font-display text-3xl font-normal italic text-primary sm:text-5xl">
+            {destination ?? "Seu roteiro completo"}
+          </h2>
         </div>
+
+        <dl className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="flex items-center gap-1.5 text-xs text-primary">
+              <Sun className="size-3.5 text-[#C9A84C]" /> Clima na época
+            </dt>
+            <dd className="mt-1 text-sm leading-relaxed text-foreground">
+              {destinationBrief.climate}
+            </dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1.5 text-xs text-primary">
+              <Coins className="size-3.5 text-[#C9A84C]" /> Moeda e pagamento
+            </dt>
+            <dd className="mt-1 text-sm leading-relaxed text-foreground">
+              {destinationBrief.currency}
+            </dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1.5 text-xs text-primary">
+              <PlugZap className="size-3.5 text-[#C9A84C]" /> Tomada e voltagem
+            </dt>
+            <dd className="mt-1 text-sm leading-relaxed text-foreground">
+              {destinationBrief.power}
+            </dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1.5 text-xs text-primary">
+              <Clock className="size-3.5 text-[#C9A84C]" /> Fuso horário
+            </dt>
+            <dd className="mt-1 text-sm leading-relaxed text-foreground">
+              {destinationBrief.timezone}
+            </dd>
+          </div>
+        </dl>
+
+        {destination && (
+          <>
+            <TicketPerforation className="-mx-6 mt-7 sm:-mx-8" />
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-6">
+              <p className="font-display text-xl text-foreground">Leve com você</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <PwaInstallButton />
+                <DownloadCalendarButton
+                  itinerary={effectiveItinerary}
+                  destination={destination}
+                  rawDates={rawDates}
+                />
+                <DownloadPdfButton itinerary={effectiveItinerary} destination={destination} />
+              </div>
+            </div>
+          </>
+        )}
       </header>
 
       {destination && (
