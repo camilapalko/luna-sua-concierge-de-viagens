@@ -46,6 +46,15 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    // Um endereço só: www vira o domínio principal (login e buscadores não se dividem).
+    const url = new URL(request.url);
+    if (
+      url.hostname === "www.lunaviagens.com" &&
+      (request.method === "GET" || request.method === "HEAD")
+    ) {
+      url.hostname = "lunaviagens.com";
+      return Response.redirect(url.toString(), 301);
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
