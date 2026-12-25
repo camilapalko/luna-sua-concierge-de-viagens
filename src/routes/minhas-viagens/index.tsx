@@ -143,7 +143,8 @@ function TripsPage() {
       setTripToDelete(null);
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Não consegui apagar essa viagem.");
+      console.error("deleteTrip:", err);
+      toast.error("Não consegui apagar essa viagem agora. Tente de novo em instantes.");
     },
   });
 
@@ -296,7 +297,9 @@ function TripsPage() {
                     </div>
 
                     <p className="mt-5 inline-flex items-center gap-1 text-xs text-primary">
-                      {trip.status === "finalizada" ? "Ver roteiro completo" : "Continuar de onde parou"}{" "}
+                      {trip.status === "finalizada"
+                        ? "Ver roteiro completo"
+                        : "Continuar de onde parou"}{" "}
                       <ArrowRight className="size-3.5" />
                     </p>
                   </Link>
