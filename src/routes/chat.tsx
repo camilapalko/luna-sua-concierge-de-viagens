@@ -16,16 +16,23 @@ import {
   previousQuestionIndex,
   profileSummary,
   formatAnswer,
-  progressQuestions,
+  intakeProgress,
+  progressLabel,
+  questionPrompt,
+  questionSuggestions,
   toggleMultiOption,
+  DATES_UNKNOWN,
   type Answers,
 } from "@/lib/intake";
 import { createTrip } from "@/lib/trips.functions";
 import { getMyProfile } from "@/lib/profile.functions";
 import { parseQuickStart } from "@/lib/quick-start.functions";
-import { suggestRoutes } from "@/lib/routes.functions";
+import { suggestRoutes, type RouteSuggestions } from "@/lib/routes.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
+import { PENDING_INTAKE_KEY, PENDING_INTAKE_META } from "@/lib/pending-intake";
 import { trackStep } from "@/lib/funnel";
+import { isBroadDestination } from "@/lib/destination-scope";
 
 // Atalhos pra quem ja sabe o que quer e nao quer responder pergunta por
 // pergunta -- ficam escondidos atras de um link opcional (ver
@@ -73,7 +80,41 @@ const QUICK_START_PRESETS: Array<{ label: string; answers: Answers }> = [
   },
 ];
 
-const STORAGE_KEY = "luna:intake-pendente";
+const STORAGE_KEY = PENDING_INTAKE_KEY;
+// Rascunho do questionário, salvo a cada resposta neste navegador.
+const DRAFT_KEY = "luna:intake-rascunho";
+const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const LET_LUNA_CHOOSE = "Pode escolher a rota por mim";
+
+function readDraft(): Answers | null {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { answers?: Answers; savedAt?: number };
+    const fresh = Date.now() - (parsed.savedAt ?? 0) < DRAFT_MAX_AGE_MS;
+    if (!fresh || !parsed.answers || Object.keys(parsed.answers).length === 0) {
+      window.localStorage.removeItem(DRAFT_KEY);
+      return null;
+    }
+    return parsed.answers;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft(): void {
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // ignora bloqueio de localStorage
+  }
+}
+
+function todayIso(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 export const Route = createFileRoute("/chat")({
   validateSearch: (search: Record<string, unknown>): { destino?: string } => {
@@ -148,11 +189,18 @@ function ChatPage() {
 
   const suggestRoutesFn = useServerFn(suggestRoutes);
   const [routeOptions, setRouteOptions] = useState<string[] | null>(null);
+  const [routesUnavailable, setRoutesUnavailable] = useState(false);
+  const [resumedDraft, setResumedDraft] = useState(false);
+  const [understood, setUnderstood] = useState<string[]>([]);
+  const routeRequest = useRef<{ key: string; promise: Promise<RouteSuggestions> } | null>(null);
+  const progressPeak = useRef(0);
   const question = INTAKE_QUESTIONS[index];
-  const visible = progressQuestions(answers);
-  const total = visible.length;
-  const visibleAnsweredCount = visible.filter((q) => answers[q.id] !== undefined).length;
-  const currentStep = Math.min(total, visibleAnsweredCount + 1);
+  const answeredCount = INTAKE_QUESTIONS.filter((q) => answers[q.id] !== undefined).length;
+  // A barra nunca anda para trás quando uma resposta abre uma pergunta nova.
+  const progress = Math.max(progressPeak.current, intakeProgress(answers));
+  useEffect(() => {
+    progressPeak.current = answeredCount === 0 ? 0 : progress;
+  }, [progress, answeredCount]);
   // A Luna veste a skin do tema da viagem (praia, neve, aventura...) assim que
   // o destino/interesses aparecem; antes disso, a próxima da rotação.
   const skin = useLunaSkin([
@@ -182,33 +230,99 @@ function ChatPage() {
     setIndex(nextUnansweredIndex(initial));
   }, [preselectedDestino, index, answers]);
 
-  // Passo "Rota": quando a pessoa pediu pra Luna montar a rota, busca 3 ideias
-  // de rota na hora. Se o destino ja e uma cidade unica (ou a busca falha),
-  // responde sozinho com o proprio destino e segue o questionario.
+  // As rotas levam uns 20 segundos na IA. Por isso o pedido sai assim que há
+  // destino e duração, enquanto a pessoa responde o resto; no passo "Rota" elas
+  // costumam já estar prontas.
+  const routeDestination = String(answers["destination"] ?? "");
+  const routeDuration = String(answers["trip_duration"] ?? answers["dates"] ?? "");
+  const wantsRoutes =
+    answers["destination_specifics"] === "Pode montar a rota pra mim" &&
+    answers["route_choice"] === undefined;
+  const requestRoutes = useCallback((): Promise<RouteSuggestions> => {
+    const key = `${routeDestination}|${routeDuration}`;
+    if (routeRequest.current?.key !== key) {
+      const promise = suggestRoutesFn({
+        data: {
+          destination: routeDestination.slice(0, 120),
+          duration: routeDuration.slice(0, 60),
+        },
+      }).catch((): RouteSuggestions => ({ routes: [], status: "unavailable" }));
+      routeRequest.current = { key, promise };
+    }
+    return routeRequest.current.promise;
+  }, [routeDestination, routeDuration, suggestRoutesFn]);
+
+  useEffect(() => {
+    if (!wantsRoutes || !routeDestination || !routeDuration || routeDuration === DATES_UNKNOWN) {
+      return;
+    }
+    void requestRoutes();
+  }, [wantsRoutes, routeDestination, routeDuration, requestRoutes]);
+
   useEffect(() => {
     if (question?.id !== "route_choice") return;
     let alive = true;
     setRouteOptions(null);
-    const destination = String(answers["destination"] ?? "");
-    const rawInterests = answers["interests"];
-    suggestRoutesFn({
-      data: {
-        destination,
-        duration: String(answers["trip_duration"] ?? answers["dates"] ?? ""),
-        interests: Array.isArray(rawInterests) ? rawInterests : [],
-      },
-    })
-      .then((r) => {
-        if (!alive) return;
-        if (r.routes.length === 0) answer(destination);
-        else setRouteOptions(r.routes);
-      })
-      .catch(() => alive && answer(destination));
+    setRoutesUnavailable(false);
+    // Passou de 12 segundos nesta tela: libera a pessoa em vez de prender.
+    const giveUp = setTimeout(() => {
+      if (alive) setRoutesUnavailable(true);
+    }, 12_000);
+    void requestRoutes().then((result) => {
+      if (!alive) return;
+      clearTimeout(giveUp);
+      if (result.status === "single") answer(routeDestination);
+      else if (result.status === "ok") {
+        setRoutesUnavailable(false);
+        setRouteOptions(result.routes);
+      } else setRoutesUnavailable(true);
+    });
     return () => {
       alive = false;
+      clearTimeout(giveUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question?.id]);
+
+  // Retoma o rascunho de quem saiu ou recarregou no meio do questionário.
+  const draftChecked = useRef(false);
+  useEffect(() => {
+    if (draftChecked.current) return;
+    draftChecked.current = true;
+    if (preselectedDestino || window.localStorage.getItem(STORAGE_KEY)) return;
+    const draft = readDraft();
+    if (!draft) return;
+    const nextIndex = nextUnansweredIndex(draft);
+    if (nextIndex >= INTAKE_QUESTIONS.length) {
+      clearDraft();
+      return;
+    }
+    profileApplied.current = true;
+    intakeStartTracked.current = true;
+    setAnswers(draft);
+    setIndex(nextIndex);
+    setResumedDraft(true);
+  }, [preselectedDestino]);
+
+  // Salva a cada resposta. Só depois da primeira resposta da própria pessoa.
+  useEffect(() => {
+    if (!intakeStartTracked.current || submitted.current) return;
+    if (Object.keys(answers).length === 0) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ answers, savedAt: Date.now() }));
+    } catch {
+      // ignora bloqueio de localStorage
+    }
+  }, [answers]);
+
+  function restartIntake() {
+    clearDraft();
+    progressPeak.current = 0;
+    setResumedDraft(false);
+    setUnderstood([]);
+    setAnswers({});
+    setIndex(0);
+  }
 
   // Pré-preenche com as preferências salvas em "Meu perfil" (companhia
   // aérea, restrições alimentares, hospedagem, ritmo) numa viagem nova —
@@ -262,9 +376,17 @@ function ChatPage() {
     }
     const merged: Answers = { ...answers, ...partial };
     setAnswers(merged);
-    setIndex(nextUnansweredIndex(merged));
+    const nextIndex = nextUnansweredIndex(merged);
+    setIndex(nextIndex);
+    // Mostra o que foi entendido, para a pessoa conferir sem adivinhar.
+    setUnderstood(
+      INTAKE_QUESTIONS.filter(
+        (q) => partial[q.id] !== undefined && partial[q.id] !== DATES_UNKNOWN,
+      ).map((q) => formatAnswer(partial[q.id])),
+    );
     setQuickStartOpen(false);
     setQuickText("");
+    if (nextIndex >= INTAKE_QUESTIONS.length) void finish(merged);
   }
 
   async function submitQuickText() {
@@ -307,9 +429,22 @@ function ChatPage() {
         finalAnswers = cleaned;
       }
 
+      // Respostas que deixaram de valer depois de um "Voltar" não vão para a viagem.
+      finalAnswers = { ...finalAnswers };
+      if (finalAnswers["dates"] !== DATES_UNKNOWN) {
+        delete finalAnswers["trip_duration"];
+        delete finalAnswers["travel_month"];
+      }
+      if (!isBroadDestination(finalAnswers["destination"])) {
+        delete finalAnswers["destination_specifics"];
+        delete finalAnswers["route_choice"];
+      }
+      if (finalAnswers["route_choice"] === LET_LUNA_CHOOSE) delete finalAnswers["route_choice"];
+
       if (!session) {
         trackStep("login_pedido");
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(finalAnswers));
+        clearDraft();
         void navigate({ to: "/auth", search: { redirect: "/chat" } });
         return;
       }
@@ -326,6 +461,7 @@ function ChatPage() {
           },
         });
         window.localStorage.removeItem(STORAGE_KEY);
+        clearDraft();
         trackStep("viagem_criada", {
           tripId,
           meta: { servico: String(finalAnswers["service_type"] ?? "") },
@@ -343,7 +479,8 @@ function ChatPage() {
         } catch {
           // ignora bloqueio de localStorage
         }
-        toast.error(error instanceof Error ? error.message : "Não consegui criar sua viagem.");
+        console.error("createTrip:", error);
+        toast.error("Não consegui criar sua viagem agora. Suas respostas continuam guardadas.");
       }
     },
     [navigate, session, profileQuery.data],
@@ -353,17 +490,31 @@ function ChatPage() {
   // falha momentânea de rede na hora de criar a viagem.
   useEffect(() => {
     if (loading || !session || submitted.current) return;
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    // Quem confirmou o e-mail em outro aparelho não tem as respostas neste
+    // navegador: elas vêm guardadas na própria conta desde o cadastro.
+    const fromAccount: unknown = session.user.user_metadata?.[PENDING_INTAKE_META];
+    const stored =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      (typeof fromAccount === "string" ? fromAccount : null);
     if (!stored) return;
     window.localStorage.removeItem(STORAGE_KEY);
+    let parsed: Answers;
     try {
-      const parsed = JSON.parse(stored) as Answers;
-      setAnswers(parsed);
-      setIndex(INTAKE_QUESTIONS.length);
-      void finish(parsed);
+      parsed = JSON.parse(stored) as Answers;
     } catch {
-      // JSON inválido já removido
+      return;
     }
+    setAnswers(parsed);
+    setIndex(INTAKE_QUESTIONS.length);
+    void (async () => {
+      // Limpa a cópia da conta antes de criar, para nunca criar a viagem duas vezes.
+      if (fromAccount) {
+        await supabase.auth
+          .updateUser({ data: { [PENDING_INTAKE_META]: null } })
+          .catch(() => undefined);
+      }
+      await finish(parsed);
+    })();
   }, [loading, session, finish]);
 
   function answer(value: string | string[]) {
@@ -439,26 +590,24 @@ function ChatPage() {
             </Button>
           </div>
         )}
+        {resumedDraft && !done && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+            <span className="flex items-center gap-2">
+              <Sparkles className="size-4 text-primary" /> Retomei de onde você parou.
+            </span>
+            <Button variant="ghost" size="sm" className="rounded-xl" onClick={restartIntake}>
+              Começar do zero
+            </Button>
+          </div>
+        )}
         <div className="sticky top-[61px] z-20 -mx-4 mb-6 border-b border-border/50 bg-background/90 px-4 py-3 backdrop-blur">
           <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>
-              {done
-                ? "Tudo pronto para montar seu roteiro"
-                : `Etapa ${currentStep} de ${Math.max(1, total)}`}
-            </span>
-            {!session && !done && (
-              <span className="hidden sm:inline">Respostas salvas automaticamente</span>
-            )}
+            <span>{done ? "Tudo pronto para montar seu roteiro" : progressLabel(progress)}</span>
+            {!done && answeredCount > 0 && <span>Respostas salvas</span>}
           </div>
           <Progress
             aria-label="Progresso do planejamento da viagem"
-            value={
-              done
-                ? 100
-                : total
-                  ? Math.min(100, Math.round((visibleAnsweredCount / total) * 100))
-                  : 0
-            }
+            value={done ? 100 : progress}
             className="h-1.5"
           />
         </div>
@@ -467,7 +616,7 @@ function ChatPage() {
           {INTAKE_QUESTIONS.slice(0, index).map((q) =>
             answers[q.id] === undefined ? null : (
               <div key={q.id} className="space-y-3">
-                <LunaBubble text={q.prompt} skin={skin} />
+                <LunaBubble text={questionPrompt(q, answers)} skin={skin} />
                 <div className="flex justify-end">
                   <p className="max-w-[80%] rounded-2xl bg-primary px-4 py-3 text-sm text-primary-foreground">
                     {formatAnswer(answers[q.id])}
@@ -489,7 +638,7 @@ function ChatPage() {
                   <ArrowLeft className="mr-1 size-4" /> Voltar
                 </Button>
               )}
-              {visibleAnsweredCount <= 2 && !usedProfileDefaults && (
+              {answeredCount <= 2 && !usedProfileDefaults && (
                 <QuickStartPanel
                   open={quickStartOpen}
                   onToggle={() => setQuickStartOpen((v) => !v)}
@@ -501,7 +650,14 @@ function ChatPage() {
                 />
               )}
 
-              <LunaBubble text={question.prompt} skin={skin} />
+              {understood.length > 0 && (
+                <div className="rounded-2xl border border-[#C9A84C]/35 bg-[#F9F5EF]/75 px-4 py-3 text-sm">
+                  <p className="text-xs text-primary">Já anotei</p>
+                  <p className="mt-0.5 text-foreground">{understood.join(" · ")}</p>
+                </div>
+              )}
+
+              <LunaBubble text={questionPrompt(question, answers)} skin={skin} />
 
               {question.type === "single" && (
                 <ChipRow options={question.options ?? []} onPick={(value) => answer(value)} />
@@ -544,13 +700,25 @@ function ChatPage() {
               {question.type === "text" && (
                 <div className="space-y-3">
                   {question.id === "route_choice" && routeOptions === null && (
-                    <p className="text-sm text-muted-foreground">Pensando em rotas pra você…</p>
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                      {routesUnavailable ? (
+                        "As ideias estão demorando. Escreva as cidades ou deixe comigo:"
+                      ) : (
+                        <>
+                          <Loader2 className="size-4 animate-spin text-primary" /> Pensando em rotas
+                          pra você. Leva alguns segundos…
+                        </>
+                      )}
+                    </p>
                   )}
                   <ChipRow
                     options={
                       question.id === "route_choice"
-                        ? (routeOptions ?? [])
-                        : (question.suggestions ?? [])
+                        ? [
+                            ...(routeOptions ?? []),
+                            ...(routeOptions || routesUnavailable ? [LET_LUNA_CHOOSE] : []),
+                          ]
+                        : questionSuggestions(question, answers)
                     }
                     onPick={(value) => answer(value)}
                     subtle
@@ -586,6 +754,7 @@ function ChatPage() {
                     <span className="mb-1 block text-muted-foreground">Ida</span>
                     <Input
                       type="date"
+                      min={todayIso()}
                       value={start}
                       onChange={(event) => setStart(event.target.value)}
                       className="min-h-11 rounded-xl"
@@ -603,7 +772,7 @@ function ChatPage() {
                   </label>
                   <Button
                     className="min-h-11 rounded-xl px-5"
-                    disabled={!start || !end || end < start}
+                    disabled={!start || !end || start < todayIso() || end < start}
                     onClick={() => answer(`${formatDate(start)} a ${formatDate(end)}`)}
                   >
                     Confirmar datas
@@ -612,7 +781,7 @@ function ChatPage() {
                     type="button"
                     variant="outline"
                     className="min-h-11 rounded-xl"
-                    onClick={() => answer("Datas ainda não definidas")}
+                    onClick={() => answer(DATES_UNKNOWN)}
                   >
                     Ainda não sei
                   </Button>
@@ -745,6 +914,11 @@ function QuickStartPanel({
               {loading ? <Loader2 className="size-4 animate-spin" /> : "Usar"}
             </Button>
           </form>
+          {loading && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Lendo a sua descrição. Leva alguns segundos…
+            </p>
+          )}
         </div>
       )}
     </div>

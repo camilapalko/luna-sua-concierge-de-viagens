@@ -54,7 +54,10 @@ export function ShareTripPanel({
         await copyLink(url);
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não consegui gerar o link.");
+      console.error("enableSharing:", error);
+      toast.error(
+        "Não consegui gerar o link. Confira se o roteiro já está pronto e tente de novo.",
+      );
     } finally {
       setBusy(false);
     }
@@ -79,7 +82,8 @@ export function ShareTripPanel({
       onChange?.();
       toast.success("Compartilhamento desativado.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não consegui desativar o link.");
+      console.error("disableSharing:", error);
+      toast.error("Não consegui desativar o link agora. Tente de novo em instantes.");
     } finally {
       setBusy(false);
     }

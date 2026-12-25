@@ -17,6 +17,8 @@ import { upgradeTripToComplete } from "@/lib/trip-upsell.functions";
 import { updateTripStatus, type MessageRow, type TripRow } from "@/lib/trips.functions";
 import { cn } from "@/lib/utils";
 import { trackStep } from "@/lib/funnel";
+import { citiesFromDestination } from "@/lib/destination-scope";
+import { displayUserMessage } from "@/lib/user-message-display";
 
 type ChatMessage = Pick<MessageRow, "role" | "content"> & {
   id?: string;
@@ -30,13 +32,22 @@ type ChatMessage = Pick<MessageRow, "role" | "content"> & {
 // limite de tokens do modelo) ou a API está mais lenta que o normal.
 const SLOW_RESPONSE_HINT_MS = 2800;
 // Etapas vivas exibidas enquanto a Luna pesquisa e estrutura a resposta.
-const WAIT_MESSAGES = [
+// Só aparecem quando a Luna está mesmo montando o roteiro.
+const ITINERARY_WAIT = [
   "Lendo suas preferências e contexto da viagem…",
   "Pesquisando valores e referências atuais do destino…",
   "Selecionando hospedagens, passeios e restaurantes no seu estilo…",
   "Organizando a logística dos dias por proximidade e mapa…",
-  "Finalizando checklist e links oficiais de reserva…",
+  "Finalizando checklist e links de reserva…",
 ];
+const REPLY_WAIT = [
+  "Lendo o que você me contou…",
+  "Pensando na melhor sugestão para você…",
+  "Quase lá…",
+];
+// Mesmos sinais que o servidor usa para saber que é hora do roteiro completo.
+const WANTS_ITINERARY =
+  /roteiro|montar|monte|escolhi estas atra|pode seguir|fechado|confirm|finaliz|surpreend/i;
 
 // Cidades da viagem para o deslizar: a rota escolhida no questionario, ou os
 // lugares que a pessoa digitou. Sem nenhuma dessas, devolve null (destino
@@ -52,7 +63,9 @@ function tripCities(profile: TripRow["profile"] | null | undefined): string[] | 
     .map((c) => c.trim())
     .filter(Boolean)
     .slice(0, 3);
-  return list.length > 0 ? list : null;
+  if (list.length > 0) return list;
+  const fromDestination = citiesFromDestination(profile?.["destination"]).slice(0, 3);
+  return fromDestination.length > 0 ? fromDestination : null;
 }
 
 // A Luna termina perguntas com alternativas numa linha [[OPÇÕES: a | b | c]].
@@ -95,6 +108,7 @@ export function TripChat({
   const [busy, setBusy] = useState(false);
   const [showSlowHint, setShowSlowHint] = useState(false);
   const [waitStep, setWaitStep] = useState(0);
+  const [waitMessages, setWaitMessages] = useState<string[]>(REPLY_WAIT);
   const [swipeOpen, setSwipeOpen] = useState(false);
   const cities = useMemo(() => tripCities(trip.profile), [trip.profile]);
   // Viagem nova so de passeios com rota definida: abre o deslizar ANTES da
@@ -109,6 +123,7 @@ export function TripChat({
   const [upsellHandled, setUpsellHandled] = useState(false);
   const upgrade = useServerFn(upgradeTripToComplete);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const lastMessageRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
   // Se esta conversa ja tinha um roteiro completo quando abriu. Separa o
@@ -126,6 +141,12 @@ export function TripChat({
   ]);
 
   useEffect(() => {
+    // Roteiro pronto: mostra o começo dele (o bilhete), não o fim da lista.
+    const last = messages[messages.length - 1];
+    if (!busy && last?.role === "assistant" && isItineraryMessage(last.content)) {
+      lastMessageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy]);
 
@@ -162,6 +183,7 @@ export function TripChat({
 
   const send = useCallback(
     async (message?: string, options?: { skipPush?: boolean }) => {
+      setWaitMessages(message && WANTS_ITINERARY.test(message) ? ITINERARY_WAIT : REPLY_WAIT);
       setBusy(true);
       if (message && !options?.skipPush) {
         setMessages((prev) => [...prev, { role: "user", content: message }]);
@@ -185,7 +207,6 @@ export function TripChat({
           content?: string;
           truncated?: boolean;
           saved?: boolean;
-          debug?: { finishReason?: string; usage?: Record<string, number> };
         };
 
         if (!res.ok || !payload.content) {
@@ -201,12 +222,8 @@ export function TripChat({
           );
         }
         if (payload.truncated) {
-          const usage = payload.debug?.usage;
-          const usageText = usage
-            ? ` (tokens: ${usage["completion_tokens"] ?? "?"} de saída, ${usage["prompt_tokens"] ?? "?"} de entrada)`
-            : "";
           toast.warning(
-            `Resposta pode ter ficado incompleta. Motivo: ${payload.debug?.finishReason ?? "desconhecido"}${usageText}`,
+            "Este roteiro ficou longo e pode ter vindo incompleto. Se faltar algum dia, peça para eu completar.",
             { duration: 15000 },
           );
         }
@@ -280,7 +297,8 @@ export function TripChat({
         await upgrade({ data: { tripId: trip.id } });
       } catch (error) {
         setUpsellHandled(false);
-        toast.error(error instanceof Error ? error.message : "Não consegui atualizar a viagem.");
+        console.error("upgradeTripToComplete:", error);
+        toast.error("Não consegui atualizar a viagem agora. Tente de novo em instantes.");
         return;
       }
       const what =
@@ -344,20 +362,25 @@ export function TripChat({
     <div className="flex h-full flex-col">
       <div className="thin-scrollbar flex-1 space-y-5 overflow-y-auto px-4 pt-5 pb-6 sm:px-6">
         {messages.map((message, index) => (
-          <Bubble
+          <div
             key={message.id ?? index}
-            role={message.role}
-            content={message.content}
-            error={message.error}
-            retryOf={message.retryOf}
-            onRetry={retry}
-            isFirstItinerary={index === firstItineraryIndex}
-            skin={skin}
-            destination={trip.destination}
-            rawDates={trip.profile?.["dates"]}
-            storageKey={trip.id}
-            onOpenItinerary={onOpenItinerary}
-          />
+            ref={index === messages.length - 1 ? lastMessageRef : undefined}
+            className="scroll-mt-3"
+          >
+            <Bubble
+              role={message.role}
+              content={message.content}
+              error={message.error}
+              retryOf={message.retryOf}
+              onRetry={retry}
+              isFirstItinerary={index === firstItineraryIndex}
+              skin={skin}
+              destination={trip.destination}
+              rawDates={trip.profile?.["dates"]}
+              storageKey={trip.id}
+              onOpenItinerary={onOpenItinerary}
+            />
+          </div>
         ))}
         {busy && (
           <div className="luna-step-enter flex items-start gap-3">
@@ -366,7 +389,7 @@ export function TripChat({
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-foreground">
                   {showSlowHint
-                    ? WAIT_MESSAGES[waitStep % WAIT_MESSAGES.length]
+                    ? waitMessages[Math.min(waitStep, waitMessages.length - 1)]
                     : "Luna está preparando sua resposta…"}
                 </span>
                 <span className="flex shrink-0 gap-1">
@@ -375,8 +398,8 @@ export function TripChat({
               </div>
               {showSlowHint && (
                 <div className="mt-2.5 flex items-center gap-1.5" aria-hidden="true">
-                  {WAIT_MESSAGES.map((_, idx) => {
-                    const activeStage = waitStep % WAIT_MESSAGES.length;
+                  {waitMessages.map((_, idx) => {
+                    const activeStage = Math.min(waitStep, waitMessages.length - 1);
                     return (
                       <span
                         key={idx}
@@ -689,7 +712,7 @@ export function Bubble({
         )}
       >
         {role === "user" ? (
-          <p className="whitespace-pre-wrap text-sm">{content}</p>
+          <p className="whitespace-pre-wrap text-sm">{displayUserMessage(content)}</p>
         ) : (
           <Markdown content={splitOptions(content).text} />
         )}

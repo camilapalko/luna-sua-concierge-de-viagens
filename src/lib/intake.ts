@@ -1,3 +1,5 @@
+import { isBroadDestination } from "@/lib/destination-scope";
+
 export type Answers = Record<string, string | string[]>;
 
 export type MilesProgram = { program: string; notes?: string };
@@ -11,7 +13,20 @@ export type IntakeQuestion = {
   placeholder?: string;
   label: string;
   skip?: (a: Answers) => boolean;
+  // Quando a pergunta ou as sugestões mudam conforme o que já foi respondido.
+  promptFor?: (a: Answers) => string;
+  suggestionsFor?: (a: Answers) => string[];
 };
+
+export const DATES_UNKNOWN = "Datas ainda não definidas";
+
+export function questionPrompt(q: IntakeQuestion, a: Answers): string {
+  return q.promptFor?.(a) ?? q.prompt;
+}
+
+export function questionSuggestions(q: IntakeQuestion, a: Answers): string[] {
+  return q.suggestionsFor?.(a) ?? q.suggestions ?? [];
+}
 
 const isOnlyTours = (a: Answers) => a["service_type"] !== "Viagem Completa";
 
@@ -86,6 +101,8 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     type: "text",
     placeholder: "Digite as cidades (ex: Roma, Florença e Veneza)",
     suggestions: ["Pode montar a rota pra mim"],
+    // Quem já disse a cidade (ou veio de um guia com a rota pronta) não responde de novo.
+    skip: (a) => a["destination"] !== undefined && !isBroadDestination(a["destination"]),
   },
   {
     id: "dates",
@@ -100,7 +117,29 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     type: "text",
     placeholder: "Ex: 7 dias",
     suggestions: ["3 dias", "5 dias", "7 dias", "10 dias", "15 dias", "21 dias ou mais"],
-    skip: (a) => a["dates"] !== "Datas ainda não definidas",
+    skip: (a) => a["dates"] !== DATES_UNKNOWN,
+  },
+  {
+    id: "travel_month",
+    label: "Mês pretendido",
+    prompt: "E tem ideia do mês? Preço e clima mudam bastante durante o ano.",
+    type: "single",
+    options: [
+      "Janeiro",
+      "Fevereiro",
+      "Março",
+      "Abril",
+      "Maio",
+      "Junho",
+      "Julho",
+      "Agosto",
+      "Setembro",
+      "Outubro",
+      "Novembro",
+      "Dezembro",
+      "Ainda não sei",
+    ],
+    skip: (a) => a["dates"] !== DATES_UNKNOWN,
   },
   {
     id: "travelers",
@@ -115,7 +154,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     prompt: "Quantas pessoas viajam no total?",
     type: "text",
     placeholder: "Número de pessoas",
-    suggestions: ["3", "4", "5", "6", "7", "8+"],
+    suggestions: ["2", "3", "4", "5", "6", "7", "8+"],
     skip: (a) => a["travelers"] === "Sozinho(a)" || a["travelers"] === "Em casal",
   },
   {
@@ -135,16 +174,23 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
   {
     id: "budget_per_person",
     label: "Orçamento por pessoa",
-    prompt: "Qual o orçamento aproximado por pessoa?",
+    prompt: "Qual o orçamento aproximado por pessoa, já contando voo, hospedagem e passeios?",
+    promptFor: (a) =>
+      isOnlyTours(a)
+        ? "Qual o orçamento aproximado por pessoa para os passeios?"
+        : "Qual o orçamento aproximado por pessoa, já contando voo, hospedagem e passeios?",
+    suggestionsFor: (a) =>
+      isOnlyTours(a)
+        ? ["Até R$ 500", "R$ 500 a R$ 1.500", "R$ 1.500 a R$ 3.000", "Acima de R$ 3.000"]
+        : [
+            "Até R$ 3.000",
+            "R$ 3.000 a R$ 6.000",
+            "R$ 6.000 a R$ 10.000",
+            "R$ 10.000 a R$ 20.000",
+            "Acima de R$ 20.000",
+          ],
     type: "text",
     placeholder: "Ex: R$ 8.000",
-    suggestions: [
-      "Até R$ 3.000",
-      "R$ 3.000 a R$ 6.000",
-      "R$ 6.000 a R$ 10.000",
-      "R$ 10.000 a R$ 20.000",
-      "Acima de R$ 20.000",
-    ],
   },
   {
     id: "interests",
@@ -192,7 +238,7 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     // Não faz sentido perguntar se as datas são flexíveis quando a pessoa
     // ainda nem escolheu quando vai viajar — essa pergunta só importa depois
     // que já existe uma data de referência para ser (in)flexível em torno dela.
-    skip: (a) => skipDetails(a) || isOnlyTours(a) || a["dates"] === "Datas ainda não definidas",
+    skip: (a) => skipDetails(a) || isOnlyTours(a) || a["dates"] === DATES_UNKNOWN,
   },
   {
     id: "budget",
@@ -333,17 +379,24 @@ export function visibleQuestions(answers: Answers): IntakeQuestion[] {
   return INTAKE_QUESTIONS.filter((q) => !q.skip?.(answers));
 }
 
-// Perguntas usadas no contador "Etapa X de Y". Enquanto a pessoa ainda nao
-// escolheu o tipo de servico ou se quer detalhar, conta o caminho mais
-// provavel (viagem completa, sem detalhes), para o total nao pular de um
-// numero para outro bem maior depois da primeira resposta.
-export function progressQuestions(answers: Answers): IntakeQuestion[] {
+// Quanto do questionário já foi respondido (0 a 100). O número de perguntas
+// muda conforme as respostas; por isso a tela mostra só a barra e uma frase, e
+// não "1 de 10" que depois virava "8 de 13".
+export function intakeProgress(answers: Answers): number {
   const assumed: Answers = {
     service_type: "Viagem Completa",
     details_choice: DETAILS_SKIP,
     ...answers,
   };
-  return visibleQuestions(assumed);
+  const visible = visibleQuestions(assumed);
+  const answered = visible.filter((q) => answers[q.id] !== undefined).length;
+  return visible.length ? Math.round((answered / visible.length) * 100) : 0;
+}
+
+export function progressLabel(percent: number): string {
+  if (percent < 30) return "Começando pelo essencial";
+  if (percent < 70) return "Estamos na metade";
+  return "Falta pouco";
 }
 
 export function nextQuestionIndex(answers: Answers, from: number): number {

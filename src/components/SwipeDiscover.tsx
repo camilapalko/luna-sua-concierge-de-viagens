@@ -205,7 +205,8 @@ export function SwipeDiscover({
             </Button>
           </div>
           <p className="mt-3 text-center text-xs text-muted-foreground">
-            {index + 1} de {items?.length} · {liked.length} escolhida(s)
+            {index + 1} de {items?.length} · {liked.length}{" "}
+            {liked.length === 1 ? "escolhida" : "escolhidas"}
           </p>
           {liked.length > 0 && (
             <Button
@@ -216,7 +217,7 @@ export function SwipeDiscover({
             >
               {nextLabel
                 ? `${nextLabel} (${liked.length})`
-                : `Concluir com ${liked.length} escolhida(s)`}
+                : `Concluir com ${liked.length} ${liked.length === 1 ? "escolhida" : "escolhidas"}`}
             </Button>
           )}
         </>
@@ -225,10 +226,12 @@ export function SwipeDiscover({
       {finished && (
         <div className="space-y-3 py-8 text-center">
           <p className="text-sm">
-            Você escolheu <strong>{liked.length}</strong> atrações!
+            {liked.length === 0
+              ? "Tudo bem não escolher nenhuma. A Luna sugere outras na conversa."
+              : `Você escolheu ${liked.length} ${liked.length === 1 ? "atração" : "atrações"}!`}
           </p>
           <Button className="rounded-xl" onClick={() => onDone(liked)}>
-            {nextLabel ?? "Montar meu roteiro"}
+            {nextLabel ?? (liked.length === 0 ? "Continuar a conversa" : "Montar meu roteiro")}
           </Button>
         </div>
       )}

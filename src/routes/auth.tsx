@@ -10,8 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
-
-const PENDING_INTAKE_KEY = "luna:intake-pendente";
+import { authErrorMessage } from "@/lib/auth-errors";
+import { PENDING_INTAKE_KEY, PENDING_INTAKE_META } from "@/lib/pending-intake";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -67,21 +67,29 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [hasSavedIntake, setHasSavedIntake] = useState(false);
-  const [googleEnabled, setGoogleEnabled] = useState(true);
+  // null = ainda conferindo; evita mostrar o botão e sumir com ele em seguida.
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
+  const [tab, setTab] = useState("entrar");
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
 
   // Esconde "Continuar com Google" enquanto o provedor estiver desligado no
   // Supabase: sem isso, o clique cai numa tela de erro em código.
   useEffect(() => {
     const base = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
     const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
-    if (!base || !key) return;
+    if (!base || !key) {
+      setGoogleEnabled(true);
+      return;
+    }
     let alive = true;
     fetch(`${base}/auth/v1/settings`, { headers: { apikey: key } })
       .then((res) => (res.ok ? res.json() : null))
       .then((settings: { external?: { google?: boolean } } | null) => {
-        if (alive && settings?.external?.google === false) setGoogleEnabled(false);
+        if (alive) setGoogleEnabled(settings?.external?.google !== false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setGoogleEnabled(true);
+      });
     return () => {
       alive = false;
     };
@@ -89,7 +97,10 @@ function AuthPage() {
 
   useEffect(() => {
     try {
-      setHasSavedIntake(Boolean(window.localStorage.getItem(PENDING_INTAKE_KEY)));
+      const saved = Boolean(window.localStorage.getItem(PENDING_INTAKE_KEY));
+      setHasSavedIntake(saved);
+      // Quem acabou de responder o questionário costuma ser novo por aqui.
+      if (saved) setTab("criar");
     } catch {
       setHasSavedIntake(false);
     }
@@ -107,7 +118,7 @@ function AuthPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(authErrorMessage(error));
       return;
     }
     void navigate({ to: safePath(redirect), replace: true });
@@ -116,21 +127,43 @@ function AuthPage() {
   async function signUp(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
+    let pendingIntake: string | null = null;
+    try {
+      pendingIntake = window.localStorage.getItem(PENDING_INTAKE_KEY);
+    } catch {
+      // ignora bloqueio de localStorage
+    }
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: `${window.location.origin}${safePath(redirect)}` },
+      options: {
+        emailRedirectTo: `${window.location.origin}${safePath(redirect)}`,
+        ...(pendingIntake ? { data: { [PENDING_INTAKE_META]: pendingIntake } } : {}),
+      },
     });
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(authErrorMessage(error));
       return;
     }
     if (!data.session) {
-      toast.success("Conta criada! Confirme seu e-mail para continuar.");
+      setConfirmEmail(email.trim());
       return;
     }
     void navigate({ to: safePath(redirect), replace: true });
+  }
+
+  async function resendConfirmation() {
+    if (!confirmEmail) return;
+    setBusy(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: confirmEmail,
+      options: { emailRedirectTo: `${window.location.origin}${safePath(redirect)}` },
+    });
+    setBusy(false);
+    if (error) toast.error(authErrorMessage(error));
+    else toast.success("Enviei de novo. Confira também a caixa de spam.");
   }
 
   async function forgotPassword() {
@@ -162,6 +195,39 @@ function AuthPage() {
     }
   }
 
+  if (confirmEmail) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center bg-luna px-4 py-12">
+        <div className="card-luna w-full max-w-md p-7 text-center sm:p-8">
+          <div className="flex justify-center">
+            <LunaWordmark />
+          </div>
+          <h1 className="mt-5 font-display text-3xl font-normal">Falta só confirmar seu e-mail</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Enviei um link para <span className="text-foreground">{confirmEmail}</span>. Toque nele
+            para entrar{hasSavedIntake ? " e a Luna continua a sua viagem de onde você parou" : ""}.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-6 min-h-11 w-full rounded-xl"
+            disabled={busy}
+            onClick={() => void resendConfirmation()}
+          >
+            Enviar de novo
+          </Button>
+          <button
+            type="button"
+            className="mt-2 inline-flex min-h-11 items-center justify-center text-sm text-primary underline-offset-4 hover:underline"
+            onClick={() => setConfirmEmail(null)}
+          >
+            Usar outro e-mail
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-luna px-4 py-12">
       <div className="w-full max-w-md">
@@ -186,12 +252,14 @@ function AuthPage() {
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
             <span>
               Suas respostas da viagem já estão salvas neste navegador. Assim que você entrar ou
-              criar sua conta, a Luna monta o roteiro na hora.
+              criar sua conta, a Luna começa o seu planejamento.
             </span>
           </div>
         )}
 
-        {googleEnabled ? (
+        {googleEnabled === null ? (
+          <div className="mt-6 h-11 animate-pulse rounded-xl bg-muted" />
+        ) : googleEnabled ? (
           <>
             <Button
               variant="outline"
@@ -211,7 +279,7 @@ function AuthPage() {
           <div className="mt-6" />
         )}
 
-        <Tabs defaultValue={hasSavedIntake ? "criar" : "entrar"}>
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="grid h-11 w-full grid-cols-2">
             <TabsTrigger value="entrar" className="min-h-9">
               Entrar
@@ -257,6 +325,17 @@ function AuthPage() {
               <Button type="submit" className="min-h-11 w-full rounded-xl" disabled={busy}>
                 Criar conta gratuita
               </Button>
+              <p className="text-center text-xs leading-relaxed text-muted-foreground">
+                Ao criar a conta, você concorda com os{" "}
+                <Link to="/termos" className="text-primary underline underline-offset-2">
+                  termos de uso
+                </Link>{" "}
+                e a{" "}
+                <Link to="/privacidade" className="text-primary underline underline-offset-2">
+                  política de privacidade
+                </Link>
+                .
+              </p>
             </form>
           </TabsContent>
         </Tabs>
