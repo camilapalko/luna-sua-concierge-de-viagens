@@ -17,6 +17,11 @@ type Body = { tripId?: string; message?: string };
 
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY_WINDOW = 24;
+const GENERIC_ERROR =
+  'Tive um contratempo e não consegui responder agora. Toque em "Tentar novamente" em instantes.';
+const SAVE_ERROR = "Não consegui guardar sua mensagem. Confira a conexão e tente de novo.";
+// Um roteiro longo leva até cerca de 1 minuto; acima disso, avisamos em vez de esperar.
+const AI_CALL_TIMEOUT_MS = 100_000;
 // Teto de mensagens por pessoa em 24h, para uma conta só não gastar a cota da IA.
 const MAX_DAILY_MESSAGES = 80;
 // O plano grátis da Cloudflare corta o pedido em 50 chamadas externas. Reservamos
@@ -49,8 +54,8 @@ export const Route = createFileRoute("/api/chat")({
           process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
           (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined);
         const aiKey = process.env["GEMINI_API_KEY"];
-        if (!supabaseUrl || !supabaseKey) return json({ error: "Backend indisponível." }, 500);
-        if (!aiKey) return json({ error: "Serviço de IA indisponível." }, 500);
+        if (!supabaseUrl || !supabaseKey) return json({ error: GENERIC_ERROR }, 500);
+        if (!aiKey) return json({ error: GENERIC_ERROR }, 500);
 
         const supabase = createClient<Database>(supabaseUrl, supabaseKey, {
           global: {
@@ -124,7 +129,10 @@ export const Route = createFileRoute("/api/chat")({
             const { error } = await supabase
               .from("messages")
               .insert({ trip_id: trip.id, role: "user", content: text });
-            if (error) return json({ error: error.message }, 500);
+            if (error) {
+              console.error("chat: falha ao gravar mensagem", error.message);
+              return json({ error: SAVE_ERROR }, 500);
+            }
           }
         }
 
@@ -134,7 +142,7 @@ export const Route = createFileRoute("/api/chat")({
           .eq("trip_id", trip.id)
           .order("created_at", { ascending: true })
           .order("id", { ascending: true });
-        if (historyError) return json({ error: historyError.message }, 500);
+        if (historyError) return json({ error: GENERIC_ERROR }, 500);
 
         // Pesquisa na web uma unica vez por viagem (assim que houver cidades
         // especificas definidas, sem queimar a busca num continente amplo como "Europa").
@@ -149,7 +157,11 @@ export const Route = createFileRoute("/api/chat")({
         if (profile["__research"] === undefined && wantsFinal) {
           const places = researchPlaces(profile, trip.destination, body.message);
           if (places.length > 0) {
-            const when = String(profile["dates"] ?? profile["trip_duration"] ?? "");
+            const month = String(profile["travel_month"] ?? "");
+            const when =
+              month && month !== "Ainda não sei"
+                ? `${month} (${String(profile["trip_duration"] ?? "duração a definir")})`
+                : String(profile["dates"] ?? profile["trip_duration"] ?? "");
             const origin = String(profile["origin"] ?? trip.origin ?? "");
             const budget = String(profile["budget_per_person"] ?? profile["budget"] ?? "");
             const serviceType = String(profile["service_type"] ?? "");
@@ -219,6 +231,11 @@ export const Route = createFileRoute("/api/chat")({
               max_tokens: 65536,
               reasoning_effort: "low",
             }),
+            signal: AbortSignal.timeout(AI_CALL_TIMEOUT_MS),
+          }).catch((error: unknown) => {
+            // 408 fica fora da nova tentativa automática: já esperamos demais.
+            console.error("Gemini não respondeu a tempo:", error);
+            return new Response("", { status: 408 });
           });
         }
 
@@ -258,7 +275,6 @@ export const Route = createFileRoute("/api/chat")({
         let conversation: AiMessage[] = [...messages];
         let full = "";
         let finishReason = "desconhecido";
-        const totalUsage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
         let round = 0;
 
         while (round <= MAX_CONTINUATIONS) {
@@ -270,10 +286,7 @@ export const Route = createFileRoute("/api/chat")({
           }
           if (aiRes.status === 401 || aiRes.status === 403) {
             if (full.trim()) break;
-            return json(
-              { error: "Chave da IA inválida ou sem permissão. Verifique a GEMINI_API_KEY." },
-              500,
-            );
+            return json({ error: GENERIC_ERROR }, 500);
           }
           if (!aiRes.ok) {
             if (full.trim()) break;
@@ -283,25 +296,18 @@ export const Route = createFileRoute("/api/chat")({
               `Gemini API falhou após todas as tentativas (HTTP ${aiRes.status}): ${snippet}`,
             );
             const friendlyMessage =
-              aiRes.status >= 500
+              aiRes.status >= 500 || aiRes.status === 408
                 ? 'A Luna está recebendo muitas mensagens ao mesmo tempo agora. Aguarde um instante e toque em "Tentar novamente".'
-                : `A Luna não conseguiu responder agora. (HTTP ${aiRes.status})`;
+                : GENERIC_ERROR;
             return json({ error: friendlyMessage }, 500);
           }
 
           const data = (await aiRes.json()) as {
             choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
-            usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
           };
           const choice = data.choices?.[0];
           const chunk = choice?.message?.content ?? "";
           finishReason = choice?.finish_reason ?? "desconhecido";
-
-          if (data.usage) {
-            totalUsage.prompt_tokens += data.usage.prompt_tokens ?? 0;
-            totalUsage.completion_tokens += data.usage.completion_tokens ?? 0;
-            totalUsage.total_tokens += data.usage.total_tokens ?? 0;
-          }
 
           full += chunk;
 
@@ -323,10 +329,7 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         if (!full.trim()) {
-          return json(
-            { error: `A Luna não conseguiu responder agora. (finish_reason: ${finishReason})` },
-            500,
-          );
+          return json({ error: GENERIC_ERROR }, 500);
         }
 
         // Rede de segurança: às vezes a Gemini ignora o formato oficial e fecha
@@ -464,7 +467,6 @@ Responda somente com o roteiro reformatado.`;
             content: full,
             truncated: stillTruncated,
             saved,
-            debug: { finishReason, usage: totalUsage, continuations: round },
           },
           200,
         );
