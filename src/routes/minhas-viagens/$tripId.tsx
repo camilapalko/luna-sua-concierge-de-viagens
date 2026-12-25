@@ -344,6 +344,7 @@ function TripPage() {
                 <ItineraryView
                   itinerary={itinerary}
                   destination={activeData.trip.destination}
+                  origin={activeData.trip.origin}
                   rawDates={activeData.trip.profile?.["dates"]}
                   storageKey={activeData.trip.id}
                   onEditDays={
