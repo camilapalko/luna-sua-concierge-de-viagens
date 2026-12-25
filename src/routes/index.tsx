@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -17,8 +17,6 @@ import {
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LunaHeroCarousel } from "@/components/LunaHeroCarousel";
-import { LunaGlobeSection } from "@/components/LunaGlobeSection";
-import { PlanningPreviewSection } from "@/components/PlanningPreviewSection";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
@@ -27,6 +25,46 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useSession } from "@/hooks/useSession";
+
+// O globo 3D (cobe) e a vitrine (gsap) são pesados e ficam abaixo da dobra:
+// só são baixados e montados quando a pessoa chega perto deles na página.
+const LunaGlobeSection = lazy(() =>
+  import("@/components/LunaGlobeSection").then((m) => ({ default: m.LunaGlobeSection })),
+);
+const PlanningPreviewSection = lazy(() =>
+  import("@/components/PlanningPreviewSection").then((m) => ({
+    default: m.PlanningPreviewSection,
+  })),
+);
+
+function LazyOnView({ children, minHeight }: { children: ReactNode; minHeight: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setShow(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShow(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "700px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} style={show ? undefined : { minHeight }}>
+      {show ? <Suspense fallback={<div style={{ minHeight }} />}>{children}</Suspense> : null}
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -366,10 +404,14 @@ function Home() {
         </section>
 
         {/* GLOBO 3D INTERATIVO DE DESTINOS */}
-        <LunaGlobeSection />
+        <LazyOnView minHeight={640}>
+          <LunaGlobeSection />
+        </LazyOnView>
 
         {/* VITRINE VIVA INTERATIVA DE ROTEIROS */}
-        <PlanningPreviewSection />
+        <LazyOnView minHeight={640}>
+          <PlanningPreviewSection />
+        </LazyOnView>
 
         {/* FAQ */}
         <div className="luna-night-sky relative isolate overflow-hidden">

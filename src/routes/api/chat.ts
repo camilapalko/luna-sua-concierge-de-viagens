@@ -115,7 +115,14 @@ export const Route = createFileRoute("/api/chat")({
         // Pesquisa na web uma unica vez por viagem (assim que houver cidades
         // especificas definidas, sem queimar a busca num continente amplo como "Europa").
         let profile = (trip.profile ?? {}) as unknown as Record<string, unknown>;
-        if (profile["__research"] === undefined) {
+        // A pesquisa na web leva até ~15s e só serve para fechar o roteiro (preços,
+        // avisos, fechamentos). Por isso fica fora das primeiras respostas do
+        // planejamento e roda quando há intenção clara de roteiro ou a conversa avançou.
+        const wantsFinal =
+          /roteiro|montar|monte|escolhi estas atra|pode seguir|fechado|confirm|finaliz|surpreend/i.test(
+            body.message ?? "",
+          ) || (history?.length ?? 0) >= 8;
+        if (profile["__research"] === undefined && wantsFinal) {
           const places = researchPlaces(profile, trip.destination, body.message);
           if (places.length > 0) {
             const when = String(profile["dates"] ?? profile["trip_duration"] ?? "");
@@ -328,7 +335,7 @@ export const Route = createFileRoute("/api/chat")({
           : looksLikeItineraryAttempt(full);
 
         if (needsReformat) {
-          const REFORMAT_INSTRUCTION = `Sua resposta anterior fechou a viagem FORA do formato oficial do app. Reescreva tudo estritamente no formato oficial do roteiro completo, sem fazer nenhuma pergunta e sem nenhum comentário antes ou depois. A primeira linha deve ser exatamente "${ITINERARY_MARKER}", seguida das seções de nível 2 exigidas, com "### Dia N – ..." e os marcadores [voo]/[refeição]/[passeio]/[transporte].
+          const REFORMAT_INSTRUCTION = `Sua resposta anterior fechou a viagem FORA do formato oficial do app. Reescreva tudo estritamente no formato oficial do roteiro completo, sem fazer nenhuma pergunta e sem nenhum comentário antes ou depois. A primeira linha deve ser exatamente "${ITINERARY_MARKER}", seguida das seções de nível 2 exigidas, com "### Dia N: título do dia" (dois pontos, nunca travessão) e os marcadores [voo]/[refeição]/[passeio]/[transporte].
 
 IMPORTANTE — ANCORAGEM: mesmo que suas respostas anteriores nesta mesma conversa tenham usado títulos diferentes (ex.: "Roteiro Detalhado", "Resumo da Viagem", "Links Úteis", "Recomendações Importantes", tabelas de custo, ou qualquer outra estrutura própria), IGNORE esses títulos anteriores — eles estavam errados. Use exatamente os 9 títulos listados abaixo, com essas palavras e emojis exatos, nesta ordem exata, mesmo que isso signifique usar um título diferente do que você mesma usou antes nesta conversa:
 
@@ -351,7 +358,7 @@ REGRAS:
    - Recomendações = mala conforme o clima, costumes locais, segurança específica do destino. Ex.: "**Mala:** roupas de secagem rápida e corta-vento. / **Costumes:** guias credenciados são exigidos nas trilhas. / **Segurança:** não entre nos poços com protetor solar."
    - Dicas Finais = economia e otimização da viagem. Ex.: "**Compre os voos com 2 a 3 meses de antecedência.** / **Feche os passeios em pacote** para baratear. / **Prefira pousada com café da manhã incluso.**"
 5. DOMÍNIOS PERMITIDOS em "Links para Reservas" — os ÚNICOS links aceitos são exatamente estes para cada grupo aplicável, e SEMPRE inclua os grupos "### Seguro Viagem", "### Chip e Internet" e "### Transfer e Guarda-Volumes" (além dos grupos de transporte/hospedagem/passeios aplicáveis):
-   - Voos: [Kayak Voos](https://www.kayak.com.br/flights), [Passagens Promo](https://www.passagenspromo.com.br/), [Skyscanner](https://www.skyscanner.com.br/), [Google Flights](https://www.google.com/travel/flights?q=voos%20de%20{ORIGEM}%20para%20{DESTINO}%20em%20{DATA}) e [AirHelp · Direitos em voo atrasado/cancelado](https://www.airhelp.com/pt-br/)
+   - Voos: [Kayak Voos](https://www.kayak.com.br/flights/{ORIGEM_IATA}-{DESTINO_IATA}/{DATA_IDA}/{DATA_VOLTA}) (sem os trechos de data quando as datas não estão definidas; se não souber o código IATA, use https://www.kayak.com.br/flights), [Passagens Promo](https://www.passagenspromo.com.br/), [Skyscanner](https://www.skyscanner.com.br/transporte/passagens-aereas/{origem_iata}/{destino_iata}/{AAMMDD_IDA}/{AAMMDD_VOLTA}/) (minúsculas; sem os trechos de data quando as datas não estão definidas; se não souber o código, use https://www.skyscanner.com.br/), [Google Flights](https://www.google.com/travel/flights?q=voos%20de%20{ORIGEM}%20para%20{DESTINO}%20em%20{DATA}) e [AirHelp · Direitos em voo atrasado/cancelado](https://www.airhelp.com/pt-br/)
    - Trem (quando houver trem na Europa/EUA): [Omio](https://www.omio.com.br/)
    - Ferry (quando houver ilhas ou travessias costeiras como Grécia, Costa Amalfitana/Capri, Croácia, Baleares): [Ferryhopper · Ferries e Travessias](https://www.ferryhopper.com/pt/)
    - Ônibus: [ClickBus](https://www.clickbus.com.br/) (sempre só a home, sem tentar completar — o ClickBus exige o terminal exato, que não dá pra adivinhar) e [Buser](https://www.buser.com.br/onibus/{ORIGEM_SLUG}/{DESTINO_SLUG}?ida={DATA_IDA}) — {ORIGEM_SLUG}/{DESTINO_SLUG} são cidade+UF em minúsculas com hífen (ex.: "sao-paulo-sp"), {DATA_IDA} é a data real de ida (AAAA-MM-DD)
@@ -364,8 +371,12 @@ REGRAS:
    - Transfer e Guarda-Volumes: [Kiwitaxi · Transfer Aeroporto](https://www.kiwitaxi.com/), [Welcome Pickups · Transfer Receptivo](https://www.welcomepickups.com/), [Radical Storage · Guarda-Volumes de Malas](https://radicalstorage.com/pt) e [Bounce / Nannybag · Guarda-Volumes](https://pt.bounce.com/)
    NUNCA use um domínio fora dessa lista, mesmo que uma agência/empresa específica tenha sido mencionada em texto na conversa — o link sempre vai para um dos domínios acima.
 
+REGRAS DE QUALIDADE (obrigatórias): (a) em Viagem Completa, o primeiro item do Dia 1 é um item [voo] de ida com companhia, duração aproximada e estimativa em R$ por pessoa (ida e volta), e o último item do último dia é um [voo] de volta; em Apenas Passeios não use [voo]. (b) Os links Kayak Voos e Skyscanner usam os códigos IATA da rota nos formatos indicados acima, sem os trechos de data quando as datas não estão definidas. (c) Se a soma estimada de voo, hospedagem, passeios e alimentação passar do orçamento por pessoa do perfil, o PRIMEIRO item de "Dicas Finais" é "**Atenção ao orçamento:**" com quanto passa e 2 ou 3 ajustes concretos. (d) No máximo 3 itens [passeio] por dia no ritmo Moderado (2 no Relaxado, 5 no Intenso); atrações escolhidas que não couberem vão para um item "**Ficaram de fora:**" em "Dicas Finais". (e) Nenhum travessão (— ou –) em nenhum texto; português do Brasil natural e nomes de lugares corretos. (f) Seguro viagem, visto e vacina só são "obrigatórios" se forem exigidos de brasileiros no destino: para brasileiros no espaço Schengen o seguro é recomendado, não exigido. Para destinos Schengen cite o EES (digitais e foto na primeira entrada) e diga que o ETIAS ainda não está em vigor e que a data deve ser conferida no site oficial da UE, sem inventar datas. (g) Em "Hospedagem Sugerida" liste SÓ a hospedagem escolhida na conversa, uma por cidade; se a pessoa não escolheu, liste uma única opção (a melhor para o perfil), nunca "A ou B". (h) O preço do voo usa a pesquisa web do perfil ("__research") quando houver; sem ela, use uma faixa conservadora (prefira o limite mais alto) e escreva que é estimativa sem consulta em tempo real. (i) Não use palavras em inglês entre parênteses ou em itálico (como pickpockets), salvo nomes próprios. (j) Em "Carro Alugado", o Discover Cars pode usar https://www.discovercars.com/{pais-em-ingles}/{cidade-em-ingles} em minúsculas com hífen (ex.: /portugal/lisbon, /france/paris) só se você tiver certeza do país e da cidade; senão use https://www.discovercars.com/.
+
 Responda somente com o roteiro reformatado.`;
 
+          // Até 2 tentativas de reescrita: se a primeira não passar na validação, tenta de novo.
+          for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
             const fixRes = await callGeminiWithRetry([
               ...conversation,
@@ -387,10 +398,12 @@ Responda somente com o roteiro reformatado.`;
                 hasRequiredItinerarySections(fixed)
               ) {
                 full = fixed;
+                break;
               }
             }
           } catch {
             // Falha silenciosa: melhor salvar o texto original do que travar a conversa.
+          }
           }
         }
 

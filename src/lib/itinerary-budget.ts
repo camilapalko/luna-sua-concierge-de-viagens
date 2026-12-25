@@ -24,8 +24,10 @@ function parseBrlAmount(raw: string): number | null {
  */
 function extractAmountsFromLine(
   line: string,
-): { min: number; max: number; perNight: boolean } | null {
+): { min: number; max: number; perNight: boolean; total: boolean } | null {
   const perNight = /\/\s*noite|por\s+noite|di[aá]ria/i.test(line);
+  // "para 2 noites", "total", "estadia": o valor já é o total da estadia
+  const total = !perNight && /(?:para|por|de)\s+\d+\s+noites?|\btotal\b|estadia/i.test(line);
 
   const rangeMatch =
     /R\$\s*(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+)\s*(?:a|at[eé]|-)\s*(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+)/i.exec(
@@ -35,7 +37,7 @@ function extractAmountsFromLine(
     const a = parseBrlAmount(rangeMatch[1] ?? "");
     const b = parseBrlAmount(rangeMatch[2] ?? "");
     if (a && b) {
-      return { min: Math.min(a, b), max: Math.max(a, b), perNight };
+      return { min: Math.min(a, b), max: Math.max(a, b), perNight, total };
     }
   }
 
@@ -48,6 +50,7 @@ function extractAmountsFromLine(
     min: Math.min(...matches),
     max: Math.max(...matches),
     perNight,
+    total,
   };
 }
 
@@ -78,10 +81,10 @@ export function estimateItineraryBudget(itinerary: Itinerary): ItineraryBudgetSu
 
     if (lines.length > 0) {
       const nightlyMins = lines.map((l) =>
-        l.perNight || l.max <= 4500 ? l.min : l.min / nightsEstimated,
+        !l.perNight && (l.total || l.max > 4500) ? l.min / nightsEstimated : l.min,
       );
       const nightlyMaxs = lines.map((l) =>
-        l.perNight || l.max <= 4500 ? l.max : l.max / nightsEstimated,
+        !l.perNight && (l.total || l.max > 4500) ? l.max / nightsEstimated : l.max,
       );
       const minTotal = Math.round(Math.min(...nightlyMins) * nightsEstimated);
       const maxTotal = Math.round(Math.max(...nightlyMaxs) * nightsEstimated);

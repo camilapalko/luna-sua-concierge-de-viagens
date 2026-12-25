@@ -11,6 +11,8 @@ export const FUNNEL_STEPS = [
   "roteiro_gerado", // a Luna entregou o roteiro completo
   "clique_afiliado", // clicou em um link de parceiro afiliado para reservar
   "erro_resposta", // a Luna nao conseguiu responder uma mensagem
+  "swipe_concluido", // terminou de deslizar as atrações
+  "upsell_escolha", // escolheu uma opção no convite para completar a viagem
 ] as const;
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];

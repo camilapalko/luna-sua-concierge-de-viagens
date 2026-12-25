@@ -64,6 +64,16 @@ export function stripForToursOnly(content: string): string {
   return out.join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
+// Resposta que parece um fechamento de viagem (vários "Dia N" ou muitos valores
+// em R$), mas não veio no formato oficial. O chat usa isso para oferecer
+// "Gerar o roteiro de novo" em vez de deixar a pessoa sem saída.
+export function looksLikeItineraryAttempt(text: string): boolean {
+  const dayMatches = text.match(/(^|\n)\s*(#{1,4}\s*)?(\*\*)?\s*Dia\s+\d+/gi) ?? [];
+  if (dayMatches.length >= 2) return true;
+  const moneyCount = (text.match(/R\$\s?\d/g) ?? []).length;
+  return /roteiro|viagem|itiner[áa]rio/i.test(text) && moneyCount >= 3;
+}
+
 export function isItineraryMessage(content: string): boolean {
   // Antes exigíamos que a mensagem começasse EXATAMENTE com o marcador. Só
   // que a Luna às vezes abre a resposta final com uma frase de transição

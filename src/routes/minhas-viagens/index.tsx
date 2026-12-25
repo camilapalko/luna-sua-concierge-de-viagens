@@ -72,6 +72,14 @@ function tripTravelersLabel(trip: TripRow): string | null {
   return formatAnswer(travelers);
 }
 
+// Rascunhos parados há muito tempo ganham um aviso discreto (a pessoa pode
+// continuar de onde parou ou excluir pelo botão do cartão).
+function draftAgeNote(trip: TripRow): string {
+  if (trip.status === "finalizada") return "";
+  const days = Math.floor((Date.now() - new Date(trip.created_at).getTime()) / 86_400_000);
+  return days >= 14 ? ` · rascunho parado há ${days} dias` : "";
+}
+
 function TripsPage() {
   const { session, loading } = useSession();
   const navigate = useNavigate();
@@ -283,11 +291,12 @@ function TripsPage() {
                       )}
                       <p className="mt-1 text-xs text-muted-foreground">
                         Criada em {new Date(trip.created_at).toLocaleDateString("pt-BR")}
+                        {draftAgeNote(trip)}
                       </p>
                     </div>
 
                     <p className="mt-5 inline-flex items-center gap-1 text-xs text-primary">
-                      {trip.status === "finalizada" ? "Ver roteiro completo" : "Continuar conversa"}{" "}
+                      {trip.status === "finalizada" ? "Ver roteiro completo" : "Continuar de onde parou"}{" "}
                       <ArrowRight className="size-3.5" />
                     </p>
                   </Link>
