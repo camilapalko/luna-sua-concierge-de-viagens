@@ -142,6 +142,15 @@ function DestinationDetailPage() {
               </div>
             </div>
 
+            {guide.packageReference ? (
+              <div className="mt-4 rounded-xl border border-[#C9A84C]/40 bg-background/75 p-3.5">
+                <p className="flex items-center gap-1.5 text-xs text-primary">
+                  <Wallet className="size-3.5 text-[#C9A84C]" /> Para comparar
+                </p>
+                <p className="mt-1 text-sm text-foreground">{guide.packageReference}</p>
+              </div>
+            ) : null}
+
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#1A2240] p-5 text-[#F9F5EF]">
               <div>
                 <p className="font-display text-xl font-normal">
