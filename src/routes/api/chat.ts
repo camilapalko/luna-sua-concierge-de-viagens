@@ -7,7 +7,7 @@ import {
   hasRequiredItinerarySections,
   stripForToursOnly,
 } from "@/lib/itinerary";
-import { resolvePlacePhotos, resolvePlaceLocations } from "@/lib/places.server";
+import { newPhotosWithin, resolvePlacePhotos } from "@/lib/places.server";
 import { researchDestination, researchPlaces } from "@/lib/research.server";
 import { checkRateLimit } from "@/lib/rate-limit.server";
 import type { Database } from "@/integrations/supabase/types";
@@ -17,6 +17,13 @@ type Body = { tripId?: string; message?: string };
 
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY_WINDOW = 24;
+// Teto de mensagens por pessoa em 24h, para uma conta só não gastar a cota da IA.
+const MAX_DAILY_MESSAGES = 80;
+// O plano grátis da Cloudflare corta o pedido em 50 chamadas externas. Reservamos
+// as fixas (sessão, leituras, gravações, pesquisa e folga) e o resto vai para fotos.
+const MAX_EXTERNAL_CALLS = 50;
+const RESERVED_CALLS = 16;
+const MAX_NEW_PHOTOS = 6;
 
 function json(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {
@@ -81,6 +88,23 @@ export const Route = createFileRoute("/api/chat")({
           .eq("id", body.tripId)
           .maybeSingle();
         if (tripError || !trip) return json({ error: "Viagem não encontrada." }, 404);
+
+        // A RLS só devolve as mensagens da própria pessoa.
+        const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const { count: sentToday } = await supabase
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .eq("role", "user")
+          .gte("created_at", since);
+        if ((sentToday ?? 0) >= MAX_DAILY_MESSAGES) {
+          return json(
+            {
+              error:
+                "Você chegou ao limite de mensagens de hoje. Sua viagem está salva: volte amanhã para continuar.",
+            },
+            429,
+          );
+        }
 
         if (body.message?.trim()) {
           const text = body.message.trim();
@@ -179,7 +203,9 @@ export const Route = createFileRoute("/api/chat")({
         // tudo antes de salvar/responder — o usuário nunca vê o corte.
         type AiMessage = { role: string; content: string };
 
+        let aiCalls = 0;
         async function callGemini(conversation: AiMessage[]) {
+          aiCalls += 1;
           return fetch(GEMINI_CHAT_URL, {
             method: "POST",
             headers: {
@@ -377,46 +403,56 @@ Responda somente com o roteiro reformatado.`;
 
           // Até 2 tentativas de reescrita: se a primeira não passar na validação, tenta de novo.
           for (let attempt = 0; attempt < 2; attempt += 1) {
-          try {
-            const fixRes = await callGeminiWithRetry([
-              ...conversation,
-              { role: "assistant", content: full },
-              { role: "user", content: REFORMAT_INSTRUCTION },
-            ]);
-            if (fixRes.ok) {
-              const fixData = (await fixRes.json()) as {
-                choices?: Array<{ message?: { content?: string } }>;
-              };
-              const fixed = fixData.choices?.[0]?.message?.content ?? "";
-              // Só aceita o texto reformatado se ele passou nas duas validações:
-              // marcador presente E estrutura de seções completa. Caso
-              // contrário, mantém o `full` original (mesma lógica de falha
-              // silenciosa: melhor salvar o que tem do que travar).
-              if (
-                fixed.trim() &&
-                isItineraryMessage(fixed) &&
-                hasRequiredItinerarySections(fixed)
-              ) {
-                full = fixed;
-                break;
+            try {
+              const fixRes = await callGeminiWithRetry([
+                ...conversation,
+                { role: "assistant", content: full },
+                { role: "user", content: REFORMAT_INSTRUCTION },
+              ]);
+              if (fixRes.ok) {
+                const fixData = (await fixRes.json()) as {
+                  choices?: Array<{ message?: { content?: string } }>;
+                };
+                const fixed = fixData.choices?.[0]?.message?.content ?? "";
+                // Só aceita o texto reformatado se ele passou nas duas validações:
+                // marcador presente E estrutura de seções completa. Caso
+                // contrário, mantém o `full` original (mesma lógica de falha
+                // silenciosa: melhor salvar o que tem do que travar).
+                if (
+                  fixed.trim() &&
+                  isItineraryMessage(fixed) &&
+                  hasRequiredItinerarySections(fixed)
+                ) {
+                  full = fixed;
+                  break;
+                }
               }
+            } catch {
+              // Falha silenciosa: melhor salvar o texto original do que travar a conversa.
             }
-          } catch {
-            // Falha silenciosa: melhor salvar o texto original do que travar a conversa.
-          }
           }
         }
 
         if (isItineraryMessage(full)) {
           const serviceType = (trip.profile as { service_type?: unknown } | null)?.service_type;
           if (serviceType === "Apenas Passeios") full = stripForToursOnly(full);
-          full = await resolvePlacePhotos(full);
-          await resolvePlaceLocations(full);
+          const callsLeft = MAX_EXTERNAL_CALLS - RESERVED_CALLS - aiCalls;
+          full = await resolvePlacePhotos(
+            full,
+            Math.min(MAX_NEW_PHOTOS, newPhotosWithin(callsLeft)),
+          );
         }
 
-        await supabase
-          .from("messages")
-          .insert({ trip_id: trip.id, role: "assistant", content: full });
+        // Tenta gravar duas vezes e avisa a tela se não der: antes a falha era
+        // silenciosa e a resposta sumia ao recarregar a página.
+        let saved = false;
+        for (let attempt = 0; attempt < 2 && !saved; attempt += 1) {
+          const { error: saveError } = await supabase
+            .from("messages")
+            .insert({ trip_id: trip.id, role: "assistant", content: full });
+          saved = !saveError;
+          if (saveError) console.error("chat: falha ao gravar resposta", saveError.message);
+        }
 
         const normalizedFinal = finishReason.toLowerCase().replace(/_/g, "");
         const stillTruncated =
@@ -427,6 +463,7 @@ Responda somente com o roteiro reformatado.`;
           {
             content: full,
             truncated: stillTruncated,
+            saved,
             debug: { finishReason, usage: totalUsage, continuations: round },
           },
           200,
