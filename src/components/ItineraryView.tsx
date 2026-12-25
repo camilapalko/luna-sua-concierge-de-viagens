@@ -1057,8 +1057,8 @@ export function ItineraryView({
           </TabsContent>
         </Tabs>
         <p className="mt-5 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-          Links diretos para parceiros oficiais: você reserva pelo mesmo preço do site e apoia a
-          Luna sem nenhum custo adicional.
+          A Luna pode receber comissão se você reservar por estes links e pelos botões do roteiro,
+          sem custo extra para você.
         </p>
       </section>
 

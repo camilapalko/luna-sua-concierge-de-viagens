@@ -184,6 +184,7 @@ export function TripChat({
           error?: string;
           content?: string;
           truncated?: boolean;
+          saved?: boolean;
           debug?: { finishReason?: string; usage?: Record<string, number> };
         };
 
@@ -193,6 +194,12 @@ export function TripChat({
 
         const full = payload.content;
         setMessages((prev) => [...prev, { role: "assistant", content: full }]);
+        if (payload.saved === false) {
+          toast.warning(
+            "Não consegui salvar esta resposta. Copie o que precisar antes de sair da página.",
+            { duration: 15000 },
+          );
+        }
         if (payload.truncated) {
           const usage = payload.debug?.usage;
           const usageText = usage
@@ -444,9 +451,12 @@ export function TripChat({
         )}
         {!swipeOpen && !gate && !busy && failedItinerary && (
           <div className="mb-3 rounded-2xl border border-[#C9A84C]/40 bg-[#F9F5EF]/80 p-4 text-sm">
-            <p className="font-medium text-foreground">Quase lá! Não consegui fechar o roteiro no formato certo.</p>
+            <p className="font-medium text-foreground">
+              Quase lá! Não consegui fechar o roteiro no formato certo.
+            </p>
             <p className="mt-1 text-muted-foreground">
-              Sem ele, o mapa, o PDF e os links de reserva não aparecem. Toque para eu gerar de novo.
+              Sem ele, o mapa, o PDF e os links de reserva não aparecem. Toque para eu gerar de
+              novo.
             </p>
             <button
               type="button"
