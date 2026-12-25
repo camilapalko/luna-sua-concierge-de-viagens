@@ -235,9 +235,9 @@ export const attractionPhotos = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ photos: string[] }> => {
     const names = (data.names ?? []).slice(0, 16).map((n) => String(n).slice(0, 120));
     try {
-      const { resolvePlacePhotoUrl } = await import("@/lib/places.server");
-      const photos = await Promise.all(names.map((n) => resolvePlacePhotoUrl(n).catch(() => "")));
-      return { photos };
+      const { newPhotosWithin, photoFor, resolvePhotoUrls } = await import("@/lib/places.server");
+      const urls = await resolvePhotoUrls(names, newPhotosWithin(44));
+      return { photos: names.map((n) => photoFor(urls, n)) };
     } catch (error) {
       console.error("attractionPhotos: erro", error);
       return { photos: names.map(() => "") };
