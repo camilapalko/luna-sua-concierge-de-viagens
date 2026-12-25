@@ -424,7 +424,7 @@ function Home() {
             <Accordion type="single" collapsible className="card-luna mt-8 px-6">
               {FAQ.map((item) => (
                 <AccordionItem key={item.q} value={item.q}>
-                  <AccordionTrigger className="min-h-12 text-left font-display text-lg font-normal">
+                  <AccordionTrigger className="faq-plus min-h-12 text-left font-display text-lg font-normal hover:no-underline">
                     {item.q}
                   </AccordionTrigger>
                   <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
