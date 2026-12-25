@@ -273,7 +273,11 @@
     radial-gradient(1px 1px at 95px 85px, var(--night-foreground) 70%, transparent),
     radial-gradient(1.5px 1.5px at 160px 48px, var(--night-gold) 80%, transparent),
     radial-gradient(0.8px 0.8px at 65px 130px, var(--night-foreground) 70%, transparent);
-  background-size: 217px 173px, 307px 239px, 397px 281px, 179px 211px;
+  background-size:
+    217px 173px,
+    307px 239px,
+    397px 281px,
+    179px 211px;
   mask-image: linear-gradient(180deg, transparent 15%, black 55%);
   opacity: 0.65;
 }
@@ -411,22 +415,73 @@
   font-weight: 400;
 }
 
-
 /* Celular: amplia a área de toque de botões pequenos (mínimo recomendado de
    44px) sem mudar o layout, usando uma área invisível ao redor. */
 @layer base {
-@media (pointer: coarse) {
-  button,
-  [role="tab"],
-  [role="button"] {
-    position: relative;
-  }
-  button::after,
-  [role="tab"]::after,
-  [role="button"]::after {
-    content: "";
-    position: absolute;
-    inset: -6px;
+  @media (pointer: coarse) {
+    button,
+    [role="tab"],
+    [role="button"] {
+      position: relative;
+    }
+    button::after,
+    [role="tab"]::after,
+    [role="button"]::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+    }
   }
 }
+
+/* Bilhete da Luna: picote claro usado no globo, nos guias e no roteiro pronto */
+.ticket-perf {
+  position: relative;
+  border-top: 1.5px dashed rgba(201, 168, 76, 0.55);
+}
+.ticket-notch {
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #fbfaff;
+  border: 1px solid rgba(201, 168, 76, 0.4);
+}
+.ticket-notch-left {
+  left: -12px;
+  clip-path: inset(-1px -1px -1px 10px);
+}
+.ticket-notch-right {
+  right: -12px;
+  clip-path: inset(-1px 10px -1px -1px);
+}
+.ticket-notch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* Perguntas frequentes: + dourado que gira ao abrir */
+.faq-plus > svg {
+  display: none;
+}
+.faq-plus::after {
+  content: "+";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 1px solid rgba(201, 168, 76, 0.6);
+  color: #1a2240;
+  font: 400 20px/1 var(--font-sans);
+  transition:
+    transform 0.3s,
+    background-color 0.3s;
+}
+.faq-plus[data-state="open"]::after {
+  transform: rotate(45deg);
+  background-color: #f4e3b2;
 }
