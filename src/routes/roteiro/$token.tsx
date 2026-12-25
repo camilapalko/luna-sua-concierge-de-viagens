@@ -126,6 +126,7 @@ function SharedItineraryPage() {
             <ItineraryView
               itinerary={parseItinerary(data.itineraryContent)}
               destination={data.destination}
+              origin={data.origin}
               storageKey={`shared:${token}`}
             />
 
