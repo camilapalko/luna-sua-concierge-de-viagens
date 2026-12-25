@@ -1,18 +1,7 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# /roteiro/ fica liberado de proposito: as paginas tem "noindex", e o buscador
+# so respeita o noindex se conseguir abrir a pagina.
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /roteiro/
 
-Sitemap: https://luna-travel-concierge.lovable.app/sitemap.xml
+Sitemap: https://lunaviagens.com/sitemap.xml
