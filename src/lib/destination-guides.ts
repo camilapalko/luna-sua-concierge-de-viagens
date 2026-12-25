@@ -23,6 +23,8 @@ export type DestinationGuide = {
   sampleDays: Array<{ day: string; title: string; summary: string }>;
   conciergeSecrets: string[];
   partnerLinks: DestinationPartnerLink[];
+  /** Referência de preço de pacote de agência para o mesmo roteiro, para comparar com o montado pela Luna. */
+  packageReference?: string;
 };
 
 export const DESTINATION_GUIDES: DestinationGuide[] = [
@@ -468,6 +470,161 @@ export const DESTINATION_GUIDES: DestinationGuide[] = [
       },
       {
         label: "Seguro viagem América do Sul",
+        category: "Seguro",
+        rawUrl: "https://www.seguroviagem.srv.br/",
+      },
+    ],
+  },
+  {
+    slug: "leste-europeu-de-trem",
+    title: "Leste Europeu de trem",
+    region: "Alemanha, Tchéquia, Áustria e Hungria · Europa Central",
+    continentFilter: "Europa",
+    chatQuery: "Berlim, Praga, Viena e Budapeste de trem, Europa",
+    skin: "mochileira",
+    tagline:
+      "Quatro capitais imperiais ligadas por trilhos, com a chegada sempre no centro da cidade.",
+    intro:
+      "Berlim, Praga, Viena e Budapeste ficam a poucas horas de trem umas das outras, e a estação costuma ser no coração de cada cidade. Isso dispensa carro alugado e aeroporto no meio do caminho. O roteiro rende mais em ritmo moderado, com duas ou três noites em cada capital.",
+    bestSeason: "Abril a junho e setembro e outubro (clima ameno e menos lotação)",
+    idealDuration: "10 a 12 dias",
+    estimatedDailyBrl: "R$ 700 a R$ 1.600 por pessoa/dia, sem contar o voo",
+    idealBases: [
+      "Berlim: bairros de Mitte e Kreuzberg, com metrô direto para os principais museus",
+      "Praga: Cidade Velha ou Malá Strana, para fazer tudo a pé",
+      "Viena: perto do Ring, com bondes e metrô cobrindo os palácios e cafés",
+      "Budapeste: lado de Pest, perto do Danúbio, com os banhos termais a poucos minutos",
+    ],
+    sampleDays: [
+      {
+        day: "Dias 1 a 3",
+        title: "Berlim: história viva e vida cultural",
+        summary:
+          "Portão de Brandemburgo, Memorial do Holocausto, East Side Gallery e a Ilha dos Museus. Termine um dia em um biergarten e reserve outro para Potsdam.",
+      },
+      {
+        day: "Dias 4 a 6",
+        title: "Praga: cidade de contos e pontes",
+        summary:
+          "Trem de Berlim a Praga com paisagem do vale do Elba. Castelo de Praga, Ponte Carlos ao amanhecer, Praça da Cidade Velha e cervejarias tradicionais.",
+      },
+      {
+        day: "Dias 7 a 9",
+        title: "Viena: palácios, música e cafés",
+        summary:
+          "Schönbrunn, a Ópera, o centro histórico e uma tarde longa em um café tradicional. Se sobrar tempo, um passeio de dia pelo vale do Danúbio.",
+      },
+      {
+        day: "Dias 10 a 12",
+        title: "Budapeste: o Danúbio e os banhos termais",
+        summary:
+          "Trem curto de Viena a Budapeste. Parlamento, Bastião dos Pescadores, um banho termal e um cruzeiro noturno pelo rio iluminado.",
+      },
+    ],
+    conciergeSecrets: [
+      "Compare o passe de trem com bilhetes avulsos antes de comprar: em trechos curtos e reservados cedo, o bilhete avulso costuma sair mais barato.",
+      "Compre os trechos de trem com antecedência de algumas semanas. Os preços sobem perto da data e os horários mais cômodos esgotam.",
+      "Faça o voo de ida por uma cidade e a volta por outra (open jaw), por exemplo entrar por Berlim e sair de Budapeste. Isso evita voltar no mesmo trajeto.",
+      "Em Berlim, Praga e Budapeste, vale levar um pouco de moeda local para lugares que não aceitam cartão.",
+    ],
+    partnerLinks: [
+      {
+        label: "Hotéis em Berlim, Praga, Viena e Budapeste",
+        category: "Hospedagem",
+        rawUrl:
+          "https://www.booking.com/searchresults.pt-br.html?ss=Praga%2C%20Rep%C3%BAblica%20Tcheca&selected_currency=BRL",
+      },
+      {
+        label: "Trens entre as capitais",
+        category: "Trem",
+        rawUrl: "https://www.omio.com.br/",
+      },
+      {
+        label: "Passeios em Praga e Viena",
+        category: "Passeios",
+        rawUrl: "https://www.getyourguide.com/pt-br/s/?q=Praga",
+      },
+      {
+        label: "Voos Brasil para Berlim ou Budapeste",
+        category: "Voos",
+        rawUrl: "https://www.kayak.com.br/flights",
+      },
+      {
+        label: "Seguro viagem Europa",
+        category: "Seguro",
+        rawUrl: "https://www.seguroviagem.srv.br/",
+      },
+    ],
+    packageReference:
+      "Pacotes de agência com voo, hotéis, trens e seguro para um roteiro parecido, de 12 dias, partem de cerca de R$ 12.990 por pessoa em quarto duplo (referência de dezembro de 2026, sujeita a mudança). Monte o seu com a Luna e compare.",
+  },
+  {
+    slug: "italia-classica-de-trem",
+    title: "Itália clássica de trem",
+    region: "Itália · Roma, Florença e Veneza",
+    continentFilter: "Europa",
+    chatQuery: "Roma, Florença e Veneza de trem, Itália",
+    skin: "luxo",
+    tagline: "Os três grandes clássicos italianos ligados por trens rápidos de centro a centro.",
+    intro:
+      "Roma, Florença e Veneza formam o primeiro roteiro ideal para quem nunca foi à Itália. Os trens de alta velocidade ligam as três cidades em poucas horas e deixam você já no centro histórico, sem depender de carro.",
+    bestSeason: "Abril, maio, setembro e outubro (menos calor e filas menores)",
+    idealDuration: "8 a 10 dias",
+    estimatedDailyBrl: "R$ 900 a R$ 2.000 por pessoa/dia, sem contar o voo",
+    idealBases: [
+      "Roma: perto de Monti ou Trastevere, com boa oferta de restaurantes a pé",
+      "Florença: centro histórico, perto do Duomo, para ir a pé a quase tudo",
+      "Veneza: ficar em Veneza costuma ser mais caro, mas poupa horas de deslocamento",
+    ],
+    sampleDays: [
+      {
+        day: "Dias 1 a 4",
+        title: "Roma: da Antiguidade ao barroco",
+        summary:
+          "Coliseu e Fórum com entrada reservada, Vaticano em outro dia e uma tarde livre entre a Fontana di Trevi, o Panteão e a Piazza Navona.",
+      },
+      {
+        day: "Dias 5 a 7",
+        title: "Florença: Renascimento e a Toscana",
+        summary:
+          "Galeria Uffizi, Duomo e Ponte Vecchio, com um bate-volta a Siena ou a uma vinícola do Chianti.",
+      },
+      {
+        day: "Dias 8 a 10",
+        title: "Veneza: canais, ilhas e a vida lenta",
+        summary:
+          "Praça San Marco logo cedo, passeio pelos bairros mais calmos e um dia nas ilhas de Murano e Burano.",
+      },
+    ],
+    conciergeSecrets: [
+      "Reserve com antecedência o Coliseu, o Vaticano e a Uffizi. Em alta temporada os horários esgotam semanas antes.",
+      "Vá a Veneza fora do horário dos grupos de cruzeiro: o começo da manhã e o fim da tarde são muito mais tranquilos.",
+      "Confira se o hotel cobra taxa de turismo por noite. Em cidades italianas ela é paga no local e varia por categoria.",
+    ],
+    partnerLinks: [
+      {
+        label: "Hotéis em Roma, Florença e Veneza",
+        category: "Hospedagem",
+        rawUrl:
+          "https://www.booking.com/searchresults.pt-br.html?ss=Floren%C3%A7a%2C%20It%C3%A1lia&selected_currency=BRL",
+      },
+      {
+        label: "Trens entre as cidades",
+        category: "Trem",
+        rawUrl: "https://www.omio.com.br/",
+      },
+      {
+        label: "Ingressos e tours em Roma",
+        category: "Passeios",
+        rawUrl: "https://www.getyourguide.com/pt-br/s/?q=Roma",
+      },
+      {
+        label: "Voos Brasil para Roma",
+        category: "Voos",
+        rawUrl: "https://www.kayak.com.br/flights",
+      },
+      {
+        label: "Seguro viagem Europa",
         category: "Seguro",
         rawUrl: "https://www.seguroviagem.srv.br/",
       },
