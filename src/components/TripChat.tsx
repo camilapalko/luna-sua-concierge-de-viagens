@@ -193,14 +193,24 @@ export function TripChat({
         const token = data.session?.access_token;
         if (!token) throw new Error("Sua sessão expirou. Entre novamente.");
 
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ tripId: trip.id, message }),
-        });
+        const ask = () =>
+          fetch("/api/chat", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ tripId: trip.id, message }),
+          });
+        let res = await ask();
+        // A IA estourou o tempo: tenta mais uma vez sozinha, avisando na tela. O
+        // servidor reconhece a repetição e não grava a mensagem duas vezes.
+        if (res.status === 504) {
+          toast.info("Está demorando mais que o normal. Já estou tentando de novo.", {
+            duration: 10000,
+          });
+          res = await ask();
+        }
 
         const payload = (await res.json().catch(() => ({}))) as {
           error?: string;
