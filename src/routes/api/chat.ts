@@ -7,6 +7,7 @@ import {
   hasRequiredItinerarySections,
   stripForToursOnly,
 } from "@/lib/itinerary";
+import { ensurePhotoMarkers } from "@/lib/photo-markers";
 import { newPhotosWithin, resolvePlacePhotos } from "@/lib/places.server";
 import { researchDestination, researchPlaces } from "@/lib/research.server";
 import { checkRateLimit } from "@/lib/rate-limit.server";
@@ -19,6 +20,8 @@ const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY_WINDOW = 24;
 const GENERIC_ERROR =
   'Tive um contratempo e não consegui responder agora. Toque em "Tentar novamente" em instantes.';
+const SLOW_ERROR =
+  'Este pedido está demorando mais que o normal. O que você escreveu está salvo: toque em "Tentar novamente".';
 const SAVE_ERROR = "Não consegui guardar sua mensagem. Confira a conexão e tente de novo.";
 // Um roteiro longo leva até cerca de 1 minuto; acima disso, avisamos em vez de esperar.
 const AI_CALL_TIMEOUT_MS = 100_000;
@@ -77,6 +80,16 @@ export const Route = createFileRoute("/api/chat")({
         if (!checkRateLimit(`chat:${userId}`, 20, 60_000)) {
           return json({ error: "Muitas mensagens em pouco tempo. Aguarde um instante." }, 429);
         }
+
+        // Tempo de cada etapa, para o registro do servidor mostrar onde a espera acontece.
+        const startedAt = Date.now();
+        let lastMark = startedAt;
+        const timings: Record<string, number> = {};
+        const mark = (step: string) => {
+          const now = Date.now();
+          timings[step] = now - lastMark;
+          lastMark = now;
+        };
 
         const body = (await request.json().catch(() => ({}))) as Body;
         if (!body.tripId) return json({ error: "Viagem não informada." }, 400);
@@ -157,6 +170,7 @@ export const Route = createFileRoute("/api/chat")({
         if (profile["__research"] === undefined && wantsFinal) {
           const places = researchPlaces(profile, trip.destination, body.message);
           if (places.length > 0) {
+            mark("preparo");
             const month = String(profile["travel_month"] ?? "");
             const when =
               month && month !== "Ainda não sei"
@@ -171,6 +185,7 @@ export const Route = createFileRoute("/api/chat")({
               budget,
               serviceType,
             });
+            mark("pesquisa");
             profile = { ...profile, __research: research ?? "" };
             await supabase
               .from("trips")
@@ -272,6 +287,7 @@ export const Route = createFileRoute("/api/chat")({
         const CONTINUE_INSTRUCTION =
           "Continue a resposta anterior EXATAMENTE de onde ela parou. Não repita nada do que já foi escrito, não reinicie o texto nem adicione saudações — apenas continue a partir da última palavra ou frase incompleta.";
 
+        mark("antes_da_ia");
         let conversation: AiMessage[] = [...messages];
         let full = "";
         let finishReason = "desconhecido";
@@ -295,8 +311,14 @@ export const Route = createFileRoute("/api/chat")({
             console.error(
               `Gemini API falhou após todas as tentativas (HTTP ${aiRes.status}): ${snippet}`,
             );
+            // Tempo esgotado: a tela tenta de novo sozinha uma vez, em um pedido novo.
+            if (aiRes.status === 408) {
+              mark("ia");
+              console.log("chat tempos", JSON.stringify({ ...timings, esgotou: true }));
+              return json({ error: SLOW_ERROR, timedOut: true }, 504);
+            }
             const friendlyMessage =
-              aiRes.status >= 500 || aiRes.status === 408
+              aiRes.status >= 500
                 ? 'A Luna está recebendo muitas mensagens ao mesmo tempo agora. Aguarde um instante e toque em "Tentar novamente".'
                 : GENERIC_ERROR;
             return json({ error: friendlyMessage }, 500);
@@ -328,6 +350,7 @@ export const Route = createFileRoute("/api/chat")({
           round += 1;
         }
 
+        mark("ia");
         if (!full.trim()) {
           return json({ error: GENERIC_ERROR }, 500);
         }
@@ -382,6 +405,7 @@ REGRAS:
 1. Fatos concretos já decididos sobre ESSA viagem (cidades e rota, hospedagem sugerida, atividades do dia a dia já escritas, restaurantes, datas e valores) devem ser mantidos exatamente como estão — não invente, não troque e não remova nenhum desses fatos.
 2. MAS as seções estruturais obrigatórias do formato (Documentação e Requisitos, Essencial, Recomendações, Links para Reservas, Dicas Finais) SEMPRE precisam ser preenchidas com conteúdo real, seguindo as regras de conteúdo de cada seção definidas no seu prompt do sistema — mesmo que a resposta anterior não tenha mencionado nada disso. Ou seja: documentação = passaporte/visto/vacinas + aviso de confirmar na fonte oficial; essencial = seguro viagem, câmbio, voltagem, idioma, fuso, telefone de emergência; recomendações = mala, costumes locais, segurança específica do destino; links = os links de busca genéricos padrão para os meios de transporte, hospedagem e passeios aplicáveis. Deixar qualquer uma dessas seções vazia, com "sem informações" ou com texto genérico é um erro de formatação tão grave quanto inventar fatos novos da viagem.
 3. Cada atividade [passeio] deve ter NO MÁXIMO UM marcador {{LOCAL: Nome, Cidade}} por linha, sempre no final da linha, referente ao lugar principal daquela atividade — nunca vários marcadores {{LOCAL: ...}} dentro da mesma frase, e nunca no meio do texto.
+   Em "Hospedagem Sugerida" e "Lista de Restaurantes", mantenha ou inclua um marcador {{FOTO: Nome exato do lugar, Cidade}} para cada hotel e restaurante.
 4. "Essencial", "Recomendações" e "Dicas Finais" são TRÊS seções separadas, cada uma com seu próprio título "## ..." e conteúdo DIFERENTE. NUNCA junte duas ou três em um título só (ex.: "## 💡 Essencial, Recomendações e Dicas Finais" é erro) e NUNCA repita o mesmo parágrafo em mais de uma delas:
    - Essencial = seguro viagem, câmbio/dinheiro, voltagem, idioma, fuso horário, telefone de emergência. Ex.: "**Seguro viagem:** recomendado, com cobertura para aventura. / **Dinheiro:** leve R$ 300 em espécie. / **Voltagem:** 127V. / **Fuso:** igual a Brasília. / **Emergência:** 190 e 192."
    - Recomendações = mala conforme o clima, costumes locais, segurança específica do destino. Ex.: "**Mala:** roupas de secagem rápida e corta-vento. / **Costumes:** guias credenciados são exigidos nas trilhas. / **Segurança:** não entre nos poços com protetor solar."
@@ -436,15 +460,18 @@ Responda somente com o roteiro reformatado.`;
           }
         }
 
+        mark("reformatacao");
         if (isItineraryMessage(full)) {
           const serviceType = (trip.profile as { service_type?: unknown } | null)?.service_type;
           if (serviceType === "Apenas Passeios") full = stripForToursOnly(full);
           const callsLeft = MAX_EXTERNAL_CALLS - RESERVED_CALLS - aiCalls;
           full = await resolvePlacePhotos(
-            full,
+            ensurePhotoMarkers(full, trip.destination),
             Math.min(MAX_NEW_PHOTOS, newPhotosWithin(callsLeft)),
           );
         }
+
+        mark("fotos");
 
         // Tenta gravar duas vezes e avisa a tela se não der: antes a falha era
         // silenciosa e a resposta sumia ao recarregar a página.
@@ -456,6 +483,19 @@ Responda somente com o roteiro reformatado.`;
           saved = !saveError;
           if (saveError) console.error("chat: falha ao gravar resposta", saveError.message);
         }
+
+        mark("gravacao");
+        console.log(
+          "chat tempos",
+          JSON.stringify({
+            ...timings,
+            total: Date.now() - startedAt,
+            chamadas_ia: aiCalls,
+            reformatou: needsReformat,
+            roteiro: isItineraryMessage(full),
+            caracteres: full.length,
+          }),
+        );
 
         const normalizedFinal = finishReason.toLowerCase().replace(/_/g, "");
         const stillTruncated =
