@@ -67,6 +67,8 @@ export default defineConfig(({ command, mode }) => {
                     SUPABASE_URL: "https://kcbefkcbpwfjibterhzu.supabase.co",
                     SUPABASE_PUBLISHABLE_KEY: "sb_publishable_v2ZxFBR9UbpmU1LDerAWwA_jl2vc-ie",
                   },
+                  // Registros do servidor: sem isso, cada publicação desliga o painel.
+                  observability: { logs: { enabled: true, invocation_logs: true, persist: true } },
                   triggers: {
                     // Ping leve a cada 3 dias (12h UTC) para manter o Supabase Free ativo
                     crons: ["0 */12 * * *"],
