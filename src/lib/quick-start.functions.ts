@@ -3,6 +3,7 @@ import { z } from "zod";
 import { GEMINI_CHAT_URL, GEMINI_MODEL } from "@/lib/ai-config";
 import { fetchWithDeadline } from "@/lib/deadline";
 import { DATES_UNKNOWN, INTAKE_QUESTIONS, type Answers } from "@/lib/intake";
+import { parseDateRange } from "@/lib/text-dates";
 
 // Campos que o modo "conte com suas palavras" tenta preencher de uma vez só,
 // a partir de uma frase livre (ex.: "lua de mel de 5 dias em Paris, orcamento
@@ -116,8 +117,14 @@ function heuristicParse(text: string): QuickStartAnswers {
   return result;
 }
 
-// Quem disse o mês e a duração já respondeu "quando": não precisa abrir o calendário.
-function withDates(answers: QuickStartAnswers): QuickStartAnswers {
+// Datas exatas no texto valem mais que mês e duração. Sem elas, quem disse o mês
+// e a duração já respondeu "quando": não precisa abrir o calendário.
+function withDates(answers: QuickStartAnswers, text: string): QuickStartAnswers {
+  const range = parseDateRange(text);
+  if (range) {
+    const { travel_month: _month, trip_duration: _duration, ...rest } = answers;
+    return { ...rest, dates: range };
+  }
   if (!answers["travel_month"] || !answers["trip_duration"]) return answers;
   return { ...answers, dates: DATES_UNKNOWN };
 }
@@ -133,7 +140,7 @@ export const parseQuickStart = createServerFn({ method: "POST" })
     const aiKey = process.env["GEMINI_API_KEY"];
     const text = data.text.trim();
     if (!text) return {};
-    const base = withDates(heuristicParse(text));
+    const base = withDates(heuristicParse(text), text);
     if (!aiKey) return base;
 
     const [{ getRequest }, { checkRateLimit, clientKeyFromRequest }] = await Promise.all([
@@ -197,7 +204,7 @@ Descricao: "${text}"`;
         return base;
       }
       const parsed = JSON.parse(match[0]) as unknown;
-      return withDates({ ...base, ...sanitize(parsed) });
+      return withDates({ ...base, ...sanitize(parsed) }, text);
     } catch (error) {
       console.error("parseQuickStart: erro inesperado", error);
       return base;
